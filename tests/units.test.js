@@ -6,7 +6,6 @@ import {
   DescendingRestartFallback,
   LocalWordDataAccess,
   createDefaultIndexRegistry,
-  learningStateKey,
   validateStrategyConfig,
   toLocalIsoString,
 } from '../src/index.js';
@@ -73,10 +72,6 @@ test('策略檔驗證：cycle.size 必須等於配額加總', () => {
   const bad = { ...ok, cycle: { ...ok.cycle, size: 21 } };
   expect(() => validateStrategyConfig(bad)).toThrow(/不一致/);
   expect(() => validateStrategyConfig(readPublic('strategy_random_tier.json'))).not.toThrow();
-});
-test('R-70 localStorage key', () => {
-  expect(learningStateKey('vocabulary_dict.json')).toBe('vocabulary_dict_learning_state.json');
-  expect(learningStateKey('data/toeic.json')).toBe('toeic_learning_state.json');
 });
 test('時間格式帶時區', () => {
   const s = toLocalIsoString(new Date('2026-11-28T03:15:00+08:00'));

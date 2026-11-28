@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { MemoryStorage, VocabularyReview } from '../src/index.js';
+import { createInitialState, VocabularyReview } from '../src/index.js';
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
 /** 讀 public/ 下所有 JSON，當作靜態檔 */
 function loadPublicFiles() {
@@ -17,7 +17,6 @@ function loadPublicFiles() {
   walk(PUBLIC);
   return out;
 }
-export const KEY = 'vocabulary_dict_learning_state.json';
 export class FakeClock {
   current;
   constructor(current) {
@@ -34,22 +33,16 @@ export function fixedRandom(values) {
   let i = 0;
   return { nextInt: () => values[i++ % values.length] };
 }
+export const STRATEGIES = ['strategy_forgetting_curve.json', 'strategy_new_word_sprint.json', 'strategy_random_tier.json'];
+/** 流程端的工作：讀策略檔後傳給 VocabularyReview */
+export function loadStrategyConfigs() {
+  const files = loadPublicFiles();
+  return STRATEGIES.map((f) => files[f]);
+}
 export function createHarness(opts = {}) {
-  const files = { ...loadPublicFiles(), ...(opts.files ?? {}) };
-  for (const f of opts.removeFiles ?? []) delete files[f];
-  const storage = opts.storage ?? new MemoryStorage();
   const clock = new FakeClock(new Date(opts.now ?? '2026-11-28T03:15:00+08:00'));
-  const fetched = [];
-  const app = new VocabularyReview({
-    storage,
-    clock,
-    fetchJson: async (path) => {
-      fetched.push(path);
-      return path in files ? structuredClone(files[path]) : null;
-    },
-    ...opts.options,
-  });
-  return { app, storage, files, clock, fetched, stored: () => JSON.parse(storage.getItem(KEY)) };
+  const app = new VocabularyReview({ strategies: loadStrategyConfigs(), clock, ...opts.options });
+  return { app, clock, stored: () => app.getLearningState() };
 }
 export const w = (word_key, tier, freq_times, score) => ({
   word_key,
@@ -57,10 +50,9 @@ export const w = (word_key, tier, freq_times, score) => ({
   freq_times,
   score,
 });
-/** 由樣板組出一份 learning_state；indexes 留空，載入時會自動重新排序 */
+/** 由空白紀錄組出一份 learning_state；indexes 留空，載入時會自動重新排序 */
 export function makeState(words, patch = {}) {
-  const template = loadPublicFiles()['learning_state/learning_state.template.json'];
-  const state = structuredClone(template);
+  const state = createInitialState(loadPublicFiles()['strategy_forgetting_curve.json']);
   state.cycle_state = {
     ...state.cycle_state,
     last_decay_sweep_at: '2026-11-28T03:15:00+08:00',
@@ -71,11 +63,9 @@ export function makeState(words, patch = {}) {
   state.indexes = {};
   return state;
 }
-export async function harnessWithState(state, opts = {}) {
-  const storage = opts.storage ?? new MemoryStorage();
-  storage.setItem(KEY, JSON.stringify(state));
-  const h = createHarness({ ...opts, storage });
-  await h.app.init('vocabulary_dict.json');
+export function harnessWithState(state, opts = {}) {
+  const h = createHarness(opts);
+  h.app.loadLearningState(state);
   return h;
 }
 /** 每個 Tier 各放幾個字，分數落在該 Tier 的中間 */

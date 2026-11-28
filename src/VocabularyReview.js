@@ -1,6 +1,9 @@
 // ============================================================
 // 對外入口 VocabularyReviewFacade（規格書 4.3）
 // 負責組裝所有模組；每個外部資源都可以注入替換。
+// 管轄範圍只有學習紀錄（score、freq_times、tier…）與策略：
+//   - 單字詳細內容、檔案讀取、保存、呼叫時機都由介面或流程端處理
+//   - 學習紀錄只存在記憶體：init() 重設、loadLearningState() 放入、getLearningState() 取出
 // ============================================================
 import { mathRandom, systemClock } from './types.js';
 import { createDefaultIndexRegistry } from './data/indexes.js';
@@ -11,67 +14,104 @@ import { TierDomain } from './domain/TierDomain.js';
 import { DescendingRestartFallback, LowestFrequencyPicker } from './selection/selection.js';
 import { WordSelectionService } from './service/WordSelectionService.js';
 import {
-  createFetchJson,
-  FetchStateFileSource,
-  LearningStateExporter,
-  LearningStateLoader,
-  learningStateKey,
-  LocalStorageLearningStateStore,
+  createInitialState,
+  looksLikeLearningState,
   noopProcessor,
+  normalizeState,
 } from './state/learningState.js';
 import { validateStrategyConfig } from './strategy/config.js';
-import { createDefaultStrategyRegistry, StrategyManager } from './strategy/StrategyManager.js';
-const DEFAULT_STRATEGY_FILES = [
-  'strategy_forgetting_curve.json',
-  'strategy_new_word_sprint.json',
-  'strategy_random_tier.json',
-];
+import {
+  createDefaultStrategyRegistry,
+  DEFAULT_SCORING_STRATEGY_ID,
+  StrategyManager,
+} from './strategy/StrategyManager.js';
 /**
- * 對外入口。對外操作：init、addWords、nextQuestion、settle、requestStrategySwitch、
- * clearLearningState、exportLearningState、search。
+ * 對外入口。對外操作：init、loadLearningState、getLearningState、listStrategies、
+ * requestStrategySwitch、addWords、nextQuestion、settle、search。
  */
 export class VocabularyReview {
   options;
+  configs;
   rt = null;
-  fetchJson;
-  store;
   clock;
   random;
-  exporter;
   /**
-   * 所有選項都可省略；省略時使用瀏覽器的 fetch 與 localStorage。
-   * @param {Object} [options]
-   * @param {import('./typedefs.js').FetchJson} [options.fetchJson] 讀取靜態 JSON（單字來源、策略檔、learning_state/ 下的檔案）
-   * @param {import('./typedefs.js').StorageLike} [options.storage] 預設 window.localStorage
+   * @param {Object} options
+   * @param {import('./typedefs.js').StrategyConfig[]} options.strategies 策略設定（內容同 public/strategy_*.json），必須包含 FORGETTING_CURVE
    * @param {import('./typedefs.js').Clock} [options.clock]
    * @param {import('./typedefs.js').RandomSource} [options.random] RANDOM_TIER 使用
-   * @param {string[]} [options.strategyFiles] 預設三個策略檔
-   * @param {string} [options.stateDir] 預設 'learning_state/'
-   * @param {string} [options.templateFile] 預設 'learning_state.template.json'
    * @param {import('./typedefs.js').LearningStateProcessor} [options.processor] R-72 資料處理，預設不做任何事
-   * @param {import('./typedefs.js').Download} [options.download] 匯出時的下載方式，預設用瀏覽器下載
    * @param {() => import('./data/indexes.js').IndexRegistry} [options.createIndexRegistry] 決定「已設定的索引」（R-67），必須包含 tier_freq_times
    * @param {import('./typedefs.js').FallbackPolicy} [options.fallback] 預設 DescendingRestartFallback
    */
-  constructor(options = {}) {
-    this.options = options;
-    this.fetchJson = options.fetchJson ?? createFetchJson();
-    this.store = new LocalStorageLearningStateStore(options.storage);
-    this.clock = options.clock ?? systemClock;
-    this.random = options.random ?? mathRandom;
-    this.exporter = new LearningStateExporter(this.store, options.download);
+  constructor(options) {
+    this.options = options ?? {};
+    this.configs = validateStrategies(this.options.strategies);
+    this.clock = this.options.clock ?? systemClock;
+    this.random = this.options.random ?? mathRandom;
   }
-  // ---------- 初始化（流程 5.1） ----------
-  async init(vocabularySource) {
-    const key = learningStateKey(vocabularySource);
-    const vocabulary = await this.loadVocabulary(vocabularySource);
-    const configs = await this.loadStrategies();
-    const loader = new LearningStateLoader(
-      this.store,
-      new FetchStateFileSource(this.fetchJson, this.options.stateDir, this.options.templateFile),
-      this.options.processor ?? noopProcessor,
-    );
-    const { state, source } = await loader.load(key, vocabulary);
+  // ---------- 學習紀錄 ----------
+  /** 把記憶體中的學習紀錄重設為空白紀錄 */
+  init() {
+    this.rt = this.buildRuntime(createInitialState(this.defaultConfig()));
+  }
+  /** 載入一份學習紀錄，取代目前的紀錄；格式不正確時拋錯，並保留原本的資料 */
+  loadLearningState(learningState) {
+    if (!looksLikeLearningState(learningState)) {
+      throw new Error('學習紀錄格式不正確：至少需要 cycle_state 與 tiers');
+    }
+    this.rt = this.buildRuntime(learningState);
+  }
+  /** 目前的學習紀錄 JSON（副本，修改它不會影響內部資料） */
+  getLearningState() {
+    const rt = this.runtime();
+    return structuredClone({ ...rt.state, indexes: rt.data.snapshotIndexes() });
+  }
+  // ---------- 策略 ----------
+  /** 可選的學習策略（決定出題順序的方式） @returns {import('./typedefs.js').StrategyInfo[]} */
+  listStrategies() {
+    return this.configs.map((c) => ({
+      strategy_id: c.strategy_id,
+      strategy_name: c.strategy_name ?? c.strategy_id,
+      scheduler: c.scheduler,
+    }));
+  }
+  get activeStrategyId() {
+    return this.runtime().strategies.activeId;
+  }
+  /** 配額策略之間的切換在下一輪生效；涉及 RANDOM_TIER 時立即生效（R-13、R-14） */
+  requestStrategySwitch(strategyId) {
+    this.runtime().strategies.requestSwitch(strategyId);
+  }
+  // ---------- 單字與作答 ----------
+  /** 加入新字的紀錄（只需要 word_key），回傳實際新增的 word_key（R-03、R-04） */
+  addWords(wordKeys) {
+    return this.runtime().tiers.addWords(wordKeys);
+  }
+  /** 依策略取出下一個要複習的 word_key */
+  nextQuestion() {
+    return this.runtime().selection.nextQuestion();
+  }
+  /** 作答結果：result 為 CORRECT / NEUTRAL / WRONG，依策略重新計分、累計次數、調整 Tier 與排序、扣本輪配額 */
+  settle(answer) {
+    this.runtime().selection.settle(answer);
+  }
+  // ---------- 查詢（給介面或除錯使用） ----------
+  search(index, query) {
+    return this.runtime().data.search(index, query);
+  }
+  // ---------- 內部 ----------
+  runtime() {
+    if (!this.rt) throw new Error('尚未初始化，請先呼叫 init() 或 loadLearningState()');
+    return this.rt;
+  }
+  defaultConfig() {
+    return this.configs.find((c) => c.strategy_id === DEFAULT_SCORING_STRATEGY_ID);
+  }
+  /** 全部重新組裝；任何一步失敗都不會動到目前的 runtime */
+  buildRuntime(raw) {
+    const processor = this.options.processor ?? noopProcessor;
+    const state = normalizeState(processor.process(normalizeState(raw))); // R-72
     const registry = (this.options.createIndexRegistry ?? createDefaultIndexRegistry)();
     if (!registry.has('tier_freq_times')) throw new Error('tier_freq_times 為必要索引（選字與遞補使用）');
     const data = new LocalWordDataAccess(registry);
@@ -81,7 +121,7 @@ export class VocabularyReview {
     const scoring = () => strategies.scoring;
     const tiers = new TierDomain(data, frequency, scoring);
     strategies = new StrategyManager(
-      createDefaultStrategyRegistry(configs),
+      createDefaultStrategyRegistry(this.configs),
       state.cycle_state,
       this.random,
       () => tiers.rebucket(),
@@ -89,104 +129,22 @@ export class VocabularyReview {
     const sweeper = new DecaySweeper(state, data, tiers, frequency, scoring, this.clock);
     const picker = new LowestFrequencyPicker(state, data, frequency);
     const fallback = this.options.fallback ?? new DescendingRestartFallback();
-    const save = () => {
-      state.indexes = data.snapshotIndexes();
-      this.store.write(key, state);
-    };
-    const selection = new WordSelectionService(
-      strategies,
-      sweeper,
-      fallback,
-      picker,
-      tiers,
-      data,
-      vocabulary,
-      this.clock,
-      save,
-    );
-    this.rt = {
-      source: vocabularySource,
-      key,
-      loadSource: source,
-      vocabulary,
-      state,
-      data,
-      tiers,
-      strategies,
-      selection,
-    };
+    const selection = new WordSelectionService(strategies, sweeper, fallback, picker, tiers, data, this.clock);
+    return { state, data, tiers, strategies, selection };
   }
-  // ---------- 對外操作 ----------
-  addWords(wordKeys) {
-    const rt = this.runtime();
-    const added = rt.tiers.addWords(wordKeys); // R-03、R-04
-    this.persist();
-    return added;
+}
+function validateStrategies(strategies) {
+  if (!Array.isArray(strategies) || strategies.length === 0) {
+    throw new Error('請傳入策略設定 options.strategies');
   }
-  nextQuestion() {
-    return this.runtime().selection.nextQuestion();
+  const configs = strategies.map((c) => validateStrategyConfig(structuredClone(c)));
+  const ids = new Set();
+  for (const c of configs) {
+    if (ids.has(c.strategy_id)) throw new Error(`策略 id 重複：${c.strategy_id}`);
+    ids.add(c.strategy_id);
   }
-  settle(answer) {
-    this.runtime().selection.settle(answer);
+  if (!ids.has(DEFAULT_SCORING_STRATEGY_ID)) {
+    throw new Error(`策略設定必須包含預設策略 ${DEFAULT_SCORING_STRATEGY_ID}`);
   }
-  requestStrategySwitch(strategyId) {
-    this.runtime().strategies.requestSwitch(strategyId); // R-13、R-14
-    this.persist();
-  }
-  async clearLearningState(key) {
-    const target = key ?? this.runtime().key;
-    this.store.remove(target); // R-75
-    if (this.rt && target === this.rt.key) await this.init(this.rt.source);
-  }
-  exportLearningState(key) {
-    return this.exporter.export(key ?? this.runtime().key); // R-76
-  }
-  // ---------- 查詢（給介面或除錯使用） ----------
-  search(index, query) {
-    return this.runtime().data.search(index, query);
-  }
-  get key() {
-    return this.runtime().key;
-  }
-  get loadSource() {
-    return this.runtime().loadSource;
-  }
-  get vocabulary() {
-    return this.runtime().vocabulary;
-  }
-  get activeStrategyId() {
-    return this.runtime().strategies.activeId;
-  }
-  /** 目前的 learning_state（唯讀快照） */
-  snapshot() {
-    const rt = this.runtime();
-    return structuredClone({ ...rt.state, indexes: rt.data.snapshotIndexes() });
-  }
-  // ---------- 內部 ----------
-  runtime() {
-    if (!this.rt) throw new Error('尚未初始化，請先呼叫 init()');
-    return this.rt;
-  }
-  persist() {
-    const rt = this.runtime();
-    rt.state.indexes = rt.data.snapshotIndexes();
-    this.store.write(rt.key, rt.state);
-  }
-  async loadVocabulary(path) {
-    const json = await this.fetchJson(path);
-    if (!json || typeof json !== 'object' || !json.words || typeof json.words !== 'object') {
-      throw new Error(`讀不到單字來源或格式不正確：${path}`);
-    }
-    return { title: json.title ?? '', description: json.description ?? '', words: json.words };
-  }
-  async loadStrategies() {
-    const files = this.options.strategyFiles ?? DEFAULT_STRATEGY_FILES;
-    const out = [];
-    for (const f of files) {
-      const json = await this.fetchJson(f);
-      if (!json) throw new Error(`讀不到策略檔：${f}`);
-      out.push(validateStrategyConfig(json));
-    }
-    return out;
-  }
+  return configs;
 }

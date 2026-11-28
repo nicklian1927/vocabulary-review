@@ -10,24 +10,6 @@
 /** @typedef {'CORRECT' | 'WRONG' | 'NEUTRAL'} AnswerResult */
 /** @typedef {'freq_times' | 'tier_freq_times' | 'tier_score_freq_times'} IndexName */
 
-// ---------- vocabulary_dict（規格書 3.1） ----------
-
-/**
- * @typedef {Object} VocabularyEntry
- * @property {string} word
- * @property {string} [ipa]
- * @property {{ pos: string, meaning_zh: string }[]} [parts_of_speech]
- * @property {unknown[]} [collocations]
- * @property {{ en: string, zh: string }[]} [short_sentences]
- */
-
-/**
- * @typedef {Object} VocabularyDict
- * @property {string} title
- * @property {string} description
- * @property {Record<string, VocabularyEntry>} words
- */
-
 // ---------- learning_state（規格書 3.2） ----------
 
 /**
@@ -115,7 +97,6 @@
  * @property {string} word_key
  * @property {TierId} tier_plan 出題時計畫的 Tier，結算時帶回（R-12）
  * @property {TierId} tier_actual 遞補後實際取字的 Tier
- * @property {VocabularyEntry | null} content
  */
 /** @typedef {{ kind: 'NO_WORD' }} NoWord */
 /** @typedef {{ word_key: string, tier_plan: TierId, result: AnswerResult }} Answer */
@@ -194,30 +175,13 @@
  */
 
 /**
- * localStorage 存取（預設：LocalStorageLearningStateStore）
- * @typedef {Object} LearningStateStore
- * @property {(key: string) => LearningState | null} read 沒有或解析失敗 → null（R-73）
- * @property {(key: string, state: LearningState) => void} write
- * @property {(key: string) => void} remove 只刪這個 key（R-75）
- */
-
-/**
- * 相對路徑的靜態檔（預設：FetchStateFileSource）
- * @typedef {Object} StateFileSource
- * @property {(key: string) => Promise<LearningState | null>} fetchLearningState
- * @property {() => Promise<LearningState>} fetchTemplate
- */
-
-/**
- * 載入時的資料處理（R-72，內容待定；預設不做任何事）
+ * 載入學習紀錄時的資料處理（R-72，內容待定；預設不做任何事）
  * @typedef {Object} LearningStateProcessor
- * @property {(state: LearningState, vocabulary: VocabularyDict) => LearningState} process
+ * @property {(state: LearningState) => LearningState} process
  */
 
-/** @typedef {{ getItem(key: string): string | null, setItem(key: string, value: string): void, removeItem(key: string): void }} StorageLike */
 /** @typedef {{ now(): Date }} Clock */
 /** @typedef {{ nextInt(minInclusive: number, maxInclusive: number): number }} RandomSource */
-/** @typedef {(path: string) => Promise<unknown | null>} FetchJson */
-/** @typedef {(filename: string, text: string) => void} Download */
+/** @typedef {{ strategy_id: string, strategy_name: string, scheduler: string }} StrategyInfo */
 
 export {};

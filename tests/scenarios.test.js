@@ -3,14 +3,14 @@ import {
   createDefaultIndexRegistry,
   IndexRegistry,
   LocalWordDataAccess,
-  MemoryStorage,
   TierFreqTimesIndex,
+  VocabularyReview,
 } from '../src/index.js';
 import {
   createHarness,
   fixedRandom,
   harnessWithState,
-  KEY,
+  loadStrategyConfigs,
   makeState,
   w,
   wordsInAllTiers,
@@ -19,7 +19,7 @@ const q = (r) => r;
 describe('Scenario 1～5：載入與結算', () => {
   test('1 新字首次載入', async () => {
     const h = createHarness();
-    await h.app.init('vocabulary_dict.json');
+    h.app.init();
     h.app.addWords(['ideal']);
     const s = h.stored();
     expect(s.words.ideal).toEqual({ word_key: 'ideal', tier: 3, freq_times: -1, score: 45 });
@@ -31,24 +31,24 @@ describe('Scenario 1～5：載入與結算', () => {
     });
   });
   test('2 已存在的字不重複載入', async () => {
-    const h = await harnessWithState(makeState([w('ideal', 1, 11, 15)]));
+    const h = harnessWithState(makeState([w('ideal', 1, 11, 15)]));
     expect(h.app.addWords(['ideal'])).toEqual([]);
     expect(h.stored().words.ideal).toEqual(w('ideal', 1, 11, 15));
   });
   test('3 答對加分且留在原 Tier', async () => {
-    const h = await harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
     h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' });
     const s = h.stored();
     expect(s.words.ideal).toEqual(w('ideal', 3, 1, 52));
     expect(s.tiers['tier-3'].freq_max).toBe(1);
   });
   test('4 NEUTRAL 持平', async () => {
-    const h = await harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
     h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'NEUTRAL' });
     expect(h.stored().words.ideal).toEqual(w('ideal', 3, 1, 45));
   });
   test('5 跨 Tier 搬移與頻率重設', async () => {
-    const h = await harnessWithState(
+    const h = harnessWithState(
       makeState([w('ideal', 3, 0, 55), w('other', 4, 2, 70), w('other2', 4, 6, 71)], {
         tiers: { 3: { freq_min: 0, freq_max: 0 }, 4: { freq_min: 2, freq_max: 6 } },
       }),
@@ -64,7 +64,7 @@ describe('Scenario 1～5：載入與結算', () => {
 });
 describe('Scenario 6～11：出題、遞補、選字', () => {
   test('6 平滑加權輪詢出題順序', async () => {
-    const h = await harnessWithState(makeState(wordsInAllTiers()));
+    const h = harnessWithState(makeState(wordsInAllTiers()));
     const plans = [];
     for (let i = 0; i < 20; i++) {
       const r = q(h.app.nextQuestion());
@@ -75,7 +75,7 @@ describe('Scenario 6～11：出題、遞補、選字', () => {
     expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
   });
   test('7 配額在作答後才扣', async () => {
-    const h = await harnessWithState(makeState(wordsInAllTiers()));
+    const h = harnessWithState(makeState(wordsInAllTiers()));
     const first = q(h.app.nextQuestion());
     expect(first.tier_plan).toBe(1);
     expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 });
@@ -84,7 +84,7 @@ describe('Scenario 6～11：出題、遞補、選字', () => {
     expect(again.word_key).toBe(first.word_key);
   });
   test('8 遞補並扣原計畫配額', async () => {
-    const h = await harnessWithState(
+    const h = harnessWithState(
       makeState([w('ideal', 3, 0, 45)], { cycle: { remaining_quotas: { 1: 6, 2: 5, 3: 5, 4: 2, 5: 1 } } }),
     );
     const r = q(h.app.nextQuestion());
@@ -95,11 +95,11 @@ describe('Scenario 6～11：出題、遞補、選字', () => {
   });
   test('9 題庫為空', async () => {
     const h = createHarness();
-    await h.app.init('vocabulary_dict.json');
+    h.app.init();
     expect(h.app.nextQuestion()).toEqual({ kind: 'NO_WORD' });
   });
   test('10 選 freq_times 最低的字與 freq_min 上調', async () => {
-    const h = await harnessWithState(
+    const h = harnessWithState(
       makeState([w('bread', 2, 1, 30), w('apple', 2, 1, 25)], {
         cycle: { remaining_quotas: { 1: 6, 2: 5, 3: 5, 4: 2, 5: 1 } },
       }),
@@ -109,7 +109,7 @@ describe('Scenario 6～11：出題、遞補、選字', () => {
     expect(h.stored().tiers['tier-2'].freq_min).toBe(1);
   });
   test('11 防偏移觸發', async () => {
-    const h = await harnessWithState(
+    const h = harnessWithState(
       makeState([w('apple', 2, 5, 25), w('bread', 2, 2, 26), w('cake', 2, 7, 27)], {
         cycle: { remaining_quotas: { 1: 6, 2: 5, 3: 5, 4: 2, 5: 1 } },
         tiers: { 2: { freq_min: 0, freq_max: 7 } },
@@ -122,14 +122,14 @@ describe('Scenario 6～11：出題、遞補、選字', () => {
 });
 describe('Scenario 12～13：時間收回', () => {
   test('12 未滿 24 小時不收回', async () => {
-    const h = await harnessWithState(makeState([w('ideal', 3, 0, 45)]), { now: '2026-11-29T03:14:00+08:00' });
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]), { now: '2026-11-29T03:14:00+08:00' });
     h.app.nextQuestion();
     const s = h.stored();
     expect(s.words.ideal.score).toBe(45);
     expect(Date.parse(s.cycle_state.last_decay_sweep_at)).toBe(Date.parse('2026-11-28T03:15:00+08:00'));
   });
   test('13 滿 24 小時全體收回', async () => {
-    const h = await harnessWithState(makeState([w('ideal', 3, 0, 45), w('zebra', 5, 0, 85)]), {
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45), w('zebra', 5, 0, 85)]), {
       now: '2026-11-30T05:00:00+08:00',
     });
     h.app.nextQuestion();
@@ -141,7 +141,7 @@ describe('Scenario 12～13：時間收回', () => {
   });
   test('第一次使用只記錄時間（R-50）', async () => {
     const state = makeState([w('ideal', 3, 0, 45)], { cycle: { last_decay_sweep_at: null } });
-    const h = await harnessWithState(state, { now: '2026-12-01T10:00:00+08:00' });
+    const h = harnessWithState(state, { now: '2026-12-01T10:00:00+08:00' });
     h.app.nextQuestion();
     const s = h.stored();
     expect(s.words.ideal.score).toBe(45);
@@ -150,7 +150,7 @@ describe('Scenario 12～13：時間收回', () => {
 });
 describe('Scenario 14～16：策略與續接', () => {
   test('14 RANDOM_TIER 不扣配額、沿用計分策略', async () => {
-    const h = await harnessWithState(
+    const h = harnessWithState(
       makeState([w('ideal', 3, 0, 45)], {
         cycle: { active_strategy_id: 'RANDOM_TIER', scoring_strategy_id: 'NEW_WORD_SPRINT' },
       }),
@@ -164,7 +164,7 @@ describe('Scenario 14～16：策略與續接', () => {
     expect(s.cycle_state.remaining_quotas).toEqual({ 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 });
   });
   test('15 配額策略切換於新輪生效', async () => {
-    const h = await harnessWithState(makeState(wordsInAllTiers()));
+    const h = harnessWithState(makeState(wordsInAllTiers()));
     const answer = () => {
       const r = q(h.app.nextQuestion());
       h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'NEUTRAL' });
@@ -181,26 +181,24 @@ describe('Scenario 14～16：策略與續接', () => {
     expect(s.cycle_state.remaining_quotas).toEqual({ 1: 5, 2: 4, 3: 7, 4: 3, 5: 1 });
     expect(r.tier_plan).toBe(3);
   });
-  test('16 中途離開後續接', async () => {
-    const storage = new MemoryStorage();
-    const h = await harnessWithState(makeState(wordsInAllTiers()), { storage });
+  test('16 中途離開後續接（上層取出紀錄、之後再傳回來）', async () => {
+    const h = harnessWithState(makeState(wordsInAllTiers()));
     for (let i = 0; i < 4; i++) {
       const r = q(h.app.nextQuestion());
       h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'NEUTRAL' });
     }
-    expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 5, 2: 4, 3: 4, 4: 2, 5: 1 });
-    const reopened = createHarness({ storage });
-    await reopened.app.init('vocabulary_dict.json');
-    expect(reopened.app.loadSource).toBe('localStorage');
+    const saved = h.app.getLearningState();
+    expect(saved.cycle_state.remaining_quotas).toEqual({ 1: 5, 2: 4, 3: 4, 4: 2, 5: 1 });
+    const reopened = createHarness();
+    reopened.app.loadLearningState(saved);
     expect(q(reopened.app.nextQuestion()).tier_plan).toBe(4);
   });
 });
 describe('Scenario 17：索引排序', () => {
   test('17 索引排序', async () => {
-    const h = await harnessWithState(
+    const h = harnessWithState(
       makeState([w('apple', 1, 12, 15), w('banana', 2, 5, 25), w('cherry', 1, 30, 8)]),
     );
-    h.app.addWords([]); // 觸發存檔
     expect(h.stored().indexes).toEqual({
       freq_times: ['banana', 'apple', 'cherry'],
       tier_freq_times: ['apple', 'cherry', 'banana'],
@@ -208,63 +206,84 @@ describe('Scenario 17：索引排序', () => {
     });
   });
 });
-describe('Scenario 18～23：載入順序、清除、匯出', () => {
-  const fileState = makeState([w('fromfile', 3, 0, 45)]);
-  test('18 localStorage 有資料時優先使用', async () => {
-    const h = await harnessWithState(makeState([w('fromstorage', 3, 0, 45)]), {
-      files: { [`learning_state/${KEY}`]: fileState },
-    });
-    expect(h.app.loadSource).toBe('localStorage');
-    expect(h.fetched).not.toContain(`learning_state/${KEY}`);
-    expect(Object.keys(h.stored().words)).toEqual(['fromstorage']);
-  });
-  test('19 localStorage 沒資料、相對路徑有檔案', async () => {
-    const process = vi.fn((s) => s);
-    const h = createHarness({
-      files: { [`learning_state/${KEY}`]: fileState },
-      options: { processor: { process } },
-    });
-    await h.app.init('vocabulary_dict.json');
-    expect(h.app.loadSource).toBe('file');
-    expect(process).toHaveBeenCalledOnce();
-    expect(Object.keys(h.stored().words)).toEqual(['fromfile']);
-  });
-  test('20 都沒有時使用初始樣板', async () => {
+describe('學習紀錄（只在記憶體）與策略清單', () => {
+  test('init 重設為空白紀錄', () => {
     const process = vi.fn((s) => s);
     const h = createHarness({ options: { processor: { process } } });
-    await h.app.init('vocabulary_dict.json');
-    expect(h.app.loadSource).toBe('template');
+    h.app.init();
     expect(process).toHaveBeenCalledOnce();
     const s = h.stored();
     expect(s.words).toEqual({});
     expect(s.indexes).toEqual({ freq_times: [], tier_freq_times: [], tier_score_freq_times: [] });
-    expect(s.cycle_state.last_decay_sweep_at).toBeNull();
-  });
-  test('21 localStorage 資料損壞', async () => {
-    const storage = new MemoryStorage();
-    storage.setItem(KEY, '{ not json');
-    const h = createHarness({ storage, files: { [`learning_state/${KEY}`]: fileState } });
-    await h.app.init('vocabulary_dict.json');
-    expect(h.app.loadSource).toBe('file');
-  });
-  test('22 依 key 清除', async () => {
-    const storage = new MemoryStorage();
-    storage.setItem('toeic_learning_state.json', JSON.stringify(makeState([])));
-    const h = await harnessWithState(makeState([w('fromstorage', 3, 0, 45)]), {
-      storage,
-      files: { [`learning_state/${KEY}`]: fileState },
+    expect(s.cycle_state).toMatchObject({
+      active_strategy_id: 'FORGETTING_CURVE',
+      pending_strategy_id: null,
+      remaining_quotas: { 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 },
+      last_decay_sweep_at: null,
     });
-    await h.app.clearLearningState(KEY);
-    expect(storage.getItem('toeic_learning_state.json')).not.toBeNull();
-    expect(h.app.loadSource).toBe('file');
-    expect(Object.keys(h.stored().words)).toEqual(['fromfile']);
   });
-  test('23 匯出', async () => {
-    const download = vi.fn();
-    const h = await harnessWithState(makeState([w('ideal', 3, 0, 45)]), { options: { download } });
-    expect(h.app.exportLearningState()).toBe(true);
-    expect(download).toHaveBeenCalledWith(KEY, JSON.stringify(h.stored(), null, 2));
-    expect(h.app.exportLearningState('nothing_learning_state.json')).toBe(false);
+  test('init 丟棄目前的紀錄與策略狀態', () => {
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    h.app.requestStrategySwitch('RANDOM_TIER');
+    h.app.init();
+    expect(h.stored().words).toEqual({});
+    expect(h.app.activeStrategyId).toBe('FORGETTING_CURVE');
+    expect(h.app.nextQuestion()).toEqual({ kind: 'NO_WORD' });
+  });
+  test('尚未 init 或載入紀錄時拋錯', () => {
+    const h = createHarness();
+    expect(() => h.app.nextQuestion()).toThrow(/尚未初始化/);
+  });
+  test('出題只回傳紀錄資訊，不含單字內容', () => {
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    expect(h.app.nextQuestion()).toEqual({ kind: 'QUESTION', word_key: 'ideal', tier_plan: 1, tier_actual: 3 });
+  });
+  test('傳入的紀錄與取出的紀錄都是副本', () => {
+    const input = makeState([w('ideal', 3, 0, 45)]);
+    const before = structuredClone(input);
+    const h = harnessWithState(input);
+    h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' });
+    expect(input).toEqual(before);
+    const out = h.app.getLearningState();
+    out.words.ideal.score = 0;
+    expect(h.stored().words.ideal.score).toBe(52);
+  });
+  test('loadLearningState 換成另一份紀錄，舊資料全部丟棄', () => {
+    const h = harnessWithState(makeState([w('old', 3, 0, 45)]));
+    h.app.requestStrategySwitch('RANDOM_TIER');
+    h.app.loadLearningState(makeState([w('fresh', 2, 0, 30)]));
+    expect(Object.keys(h.stored().words)).toEqual(['fresh']);
+    expect(h.app.activeStrategyId).toBe('FORGETTING_CURVE');
+    expect(h.app.search('tier_freq_times', { tier: 3 })).toEqual([]);
+  });
+  test('loadLearningState 格式不正確時拋錯並保留原本的資料', () => {
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    expect(() => h.app.loadLearningState({ words: {} })).toThrow(/格式不正確/);
+    expect(Object.keys(h.stored().words)).toEqual(['ideal']);
+  });
+  test('紀錄中的策略不存在時改用計分策略並重新開始一輪', () => {
+    const h = harnessWithState(
+      makeState(wordsInAllTiers(), {
+        cycle: { active_strategy_id: 'GONE', remaining_quotas: { 1: 1, 2: 0, 3: 0, 4: 0, 5: 0 } },
+      }),
+    );
+    expect(h.app.activeStrategyId).toBe('FORGETTING_CURVE');
+    expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 });
+  });
+  test('listStrategies 列出可選的策略（不需要先 init）', () => {
+    const h = createHarness();
+    expect(h.app.listStrategies()).toEqual([
+      { strategy_id: 'FORGETTING_CURVE', strategy_name: '標準遺忘曲線型', scheduler: 'QUOTA_ROUND_ROBIN' },
+      { strategy_id: 'NEW_WORD_SPRINT', strategy_name: '新字衝刺／擴充詞彙型', scheduler: 'QUOTA_ROUND_ROBIN' },
+      { strategy_id: 'RANDOM_TIER', strategy_name: '隨機階層型', scheduler: 'RANDOM_TIER' },
+    ]);
+  });
+  test('建立時驗證策略設定', () => {
+    const [fc, sprint] = loadStrategyConfigs();
+    expect(() => new VocabularyReview({})).toThrow(/options.strategies/);
+    expect(() => new VocabularyReview({ strategies: [sprint] })).toThrow(/FORGETTING_CURVE/);
+    expect(() => new VocabularyReview({ strategies: [fc, fc] })).toThrow(/重複/);
+    expect(() => new VocabularyReview({ strategies: [{ ...fc, cycle: { ...fc.cycle, size: 99 } }] })).toThrow(/不一致/);
   });
 });
 describe('Scenario 24～27：資料調用介面', () => {

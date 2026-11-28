@@ -19,6 +19,13 @@ export class StrategyRegistry {
   hasConfig(id) {
     return this.configs.has(id);
   }
+  list() {
+    return [...this.configs.values()].map((c) => ({
+      strategy_id: c.strategy_id,
+      strategy_name: c.strategy_name ?? c.strategy_id,
+      scheduler: c.scheduler,
+    }));
+  }
   getConfig(id) {
     const c = this.configs.get(id);
     if (!c) throw new Error(`找不到策略：${id}`);
@@ -66,12 +73,23 @@ export class StrategyManager {
       cycle.scoring_strategy_id = DEFAULT_SCORING_STRATEGY_ID; // R-15
     }
     this.scoringStrategy = registry.create(cycle.scoring_strategy_id, this.deps());
-    this.active = registry.create(cycle.active_strategy_id, this.deps());
+    if (!registry.hasConfig(cycle.active_strategy_id)) {
+      // 紀錄中的策略不存在 → 改用計分策略，並重新開始一輪
+      cycle.active_strategy_id = cycle.scoring_strategy_id;
+      this.active = registry.create(cycle.active_strategy_id, this.deps());
+      this.active.scheduler.startNewCycle();
+    } else {
+      this.active = registry.create(cycle.active_strategy_id, this.deps());
+    }
     if (cycle.pending_strategy_id && !registry.hasConfig(cycle.pending_strategy_id))
       cycle.pending_strategy_id = null;
   }
   deps() {
     return { cycle: this.cycle, random: this.random };
+  }
+  /** 可選的策略清單 */
+  list() {
+    return this.registry.list();
   }
   get activeId() {
     return this.active.id;

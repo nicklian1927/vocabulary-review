@@ -10,19 +10,15 @@ export class WordSelectionService {
   picker;
   tiers;
   data;
-  vocabulary;
   clock;
-  save;
-  constructor(strategies, sweeper, fallback, picker, tiers, data, vocabulary, clock, save) {
+  constructor(strategies, sweeper, fallback, picker, tiers, data, clock) {
     this.strategies = strategies;
     this.sweeper = sweeper;
     this.fallback = fallback;
     this.picker = picker;
     this.tiers = tiers;
     this.data = data;
-    this.vocabulary = vocabulary;
     this.clock = clock;
-    this.save = save;
   }
   nextQuestion() {
     this.sweeper.sweepIfDue(this.clock.now()); // R-50～R-52
@@ -31,17 +27,14 @@ export class WordSelectionService {
     const tier_plan = scheduler.nextTierPlan(); // R-10、R-11（不扣配額）
     const tier_actual = this.fallback.resolve(tier_plan, hasWordsIn(this.data)); // R-20～R-22
     if (tier_actual === null) {
-      this.save();
       return { kind: 'NO_WORD' };
     }
     const word = this.picker.pick(tier_actual, this.strategies.antiSkew); // R-30～R-32
-    this.save();
     return {
       kind: 'QUESTION',
       word_key: word.word_key,
       tier_plan,
       tier_actual,
-      content: this.vocabulary.words[word.word_key] ?? null,
     };
   }
   settle(answer) {
@@ -49,6 +42,5 @@ export class WordSelectionService {
     if (!ANSWER_RESULTS.includes(answer.result)) throw new Error(`result 不正確：${String(answer.result)}`);
     this.tiers.applyAnswer(answer.word_key, answer.result); // R-40～R-42、R-33
     this.strategies.scheduler.onAnswered(answer.tier_plan); // R-12
-    this.save();
   }
 }
