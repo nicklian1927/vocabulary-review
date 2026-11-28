@@ -1,7 +1,7 @@
 // ============================================================
 // 頻率偏差 Domain：freq_min / freq_max 只往上調（R-32～R-35）
 // ============================================================
-import { TIERS, tierKey } from '../types.js';
+import { TIERS, tierKey } from '../constants.js';
 export class FrequencyDomain {
   state;
   data;

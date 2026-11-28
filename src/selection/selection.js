@@ -2,7 +2,7 @@
 // 策略介面 3：遞補（R-20～R-22，6.2）
 // 策略介面 4：選字（R-30～R-32，6.3）
 // ============================================================
-import { tierKey } from '../types.js';
+import { tierKey } from '../constants.js';
 /** 從目標往下找到 1，找不到就從 min(3+n, 5) 重新往下；從 5 開始也沒有 → null */
 export class DescendingRestartFallback {
   resolve(tierPlan, hasWords) {

@@ -1,7 +1,7 @@
 // ============================================================
 // 策略介面 1：出題排程（R-10～R-13，演算法 6.1）
 // ============================================================
-import { TIERS } from '../types.js';
+import { TIERS } from '../constants.js';
 /** 平滑加權輪詢產生一輪的 Tier 序列（6.1） */
 export function buildSequence(quotas, size) {
   const current = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };

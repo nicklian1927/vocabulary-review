@@ -1,7 +1,7 @@
 // ============================================================
 // 策略組裝與切換（R-13～R-16，流程 5.8）
 // ============================================================
-import { hasScoring } from '../types.js';
+import { hasScoring } from '../constants.js';
 import { ConfigScoringPolicy, sameScoreRanges } from './ScoringPolicy.js';
 import { QuotaRoundRobinScheduler, RandomTierScheduler } from './schedulers.js';
 export const DEFAULT_SCORING_STRATEGY_ID = 'FORGETTING_CURVE';

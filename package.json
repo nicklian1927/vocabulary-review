@@ -10,9 +10,12 @@
     "test:review": "TZ=Asia/Taipei vitest run",
     "test:b-plus-tree": "node tests/b-plus-tree/run.js",
     "test:word-index": "node tests/word-index/run.js",
-    "test:word-index:failed": "node tests/word-index/run.js --failed"
+    "test:word-index:failed": "node tests/word-index/run.js --failed",
+    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\""
   },
   "devDependencies": {
+    "prettier": "3.3.3",
     "vitest": "^2.1.0"
   }
 }

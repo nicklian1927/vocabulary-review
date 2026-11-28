@@ -18,12 +18,13 @@ src/
   index.js                      匯出所有模組
   VocabularyReview.js           對外入口，組裝所有模組（規格書 4.3、5.1）
   typedefs.js                   資料結構與可抽換介面的 JSDoc 說明
-  types.js                      常數與小工具（TIERS、tierKey…）
+  constants.js                  常數與小工具（TIERS、tierKey…）
+  record.js                     WordRecord 共用工具（isSameRecord）
   service/WordSelectionService.js  出題與結算的協調者（5.2、5.3）
-  strategy/schedulers.js        出題排程：平滑加權輪詢、RANDOM_TIER（R-10～R-13、6.1）
-  strategy/ScoringPolicy.js     計分：權重、區間、收回扣分（R-01、R-02、R-40、R-52）
-  strategy/StrategyManager.js   策略組裝與切換（R-13～R-16、5.8）
-  strategy/config.js            策略檔驗證（3.5）
+  learning-strategy/schedulers.js     出題排程：平滑加權輪詢、RANDOM_TIER（R-10～R-13、6.1）
+  learning-strategy/ScoringPolicy.js  計分：權重、區間、收回扣分（R-01、R-02、R-40、R-52）
+  learning-strategy/StrategyManager.js 策略組裝與切換（R-13～R-16、5.8）
+  learning-strategy/config.js         學習策略檔驗證（3.5）
   selection/selection.js        遞補與選字（R-20～R-22、R-30～R-32、6.2、6.3）
   domain/TierDomain.js          新字載入、計分、跨 Tier 搬移（R-03、R-40～R-42、R-16）
   domain/FrequencyDomain.js     freq_min / freq_max 維護（R-32～R-35）
@@ -39,7 +40,11 @@ src/
   state/learningState.js        空白學習紀錄與欄位補齊
   util/time.js                  帶時區的 ISO 8601 時間
 public/                         範例靜態檔：單字來源、三個策略檔（由流程端讀取）
-tests/                          BDD 情境 1～27 與演算法單元測試
+tests/
+  review/                       主程式測試（vitest）：BDD 情境、學習紀錄、排序策略、演算法單元測試
+  b-plus-tree/                  B+ Tree 套件隔離測試
+  word-index/                   word-index 測試（含 smoke.js 基本測試）
+  shared/runner.js              b-plus-tree 與 word-index 共用的測試執行器
 ```
 
 ## 對外操作
@@ -86,10 +91,12 @@ const saved = app.getLearningState();
 
 ```bash
 npm install
-npm test                  # 全部：vitest 66 個＋b-plus-tree＋word-index
+npm test                  # 全部：vitest 68 個＋b-plus-tree＋word-index
 npm run test:review       # 只跑 vitest（策略與學習紀錄）
 npm run test:b-plus-tree  # 只跑 B+ Tree 套件測試
 npm run test:word-index   # 只跑 word-index 測試
+npm run format            # 用 Prettier 統一程式碼風格（設定在 .prettierrc.json）
+npm run format:check      # 只檢查不修改
 ```
 
 ## 實作時補充的細節

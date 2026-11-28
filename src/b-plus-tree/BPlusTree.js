@@ -1,5 +1,5 @@
-import { IndexNode } from "./IndexNode.js";
-import { LeafNode } from "./LeafNode.js";
+import { IndexNode } from './IndexNode.js';
+import { LeafNode } from './LeafNode.js';
 
 /**
  * B+ Tree 平衡樹（樹高固定 = 2：IndexNode(isRoot=true) -> IndexNode(isRoot=false) -> LeafNode）：
@@ -12,7 +12,7 @@ import { LeafNode } from "./LeafNode.js";
  */
 export class BPlusTree {
   constructor({
-    name = "BPlusTree",
+    name = 'BPlusTree',
     comparator,
     identify = (a, b) => a === b,
     toKey = (record) => record,
@@ -20,8 +20,8 @@ export class BPlusTree {
     maxKeys = 4,
     defaultLeafCapacity = 4,
   } = {}) {
-    if (typeof comparator !== "function") {
-      throw new Error("BPlusTree requires an injected comparator function");
+    if (typeof comparator !== 'function') {
+      throw new Error('BPlusTree requires an injected comparator function');
     }
 
     this.name = name;
@@ -89,10 +89,7 @@ export class BPlusTree {
     records.sort((a, b) => this.comparator(a, b));
 
     const maxLeavesAtHeight2 = this.maxChildren * this.maxChildren;
-    const leafCapacity = Math.max(
-      this.defaultLeafCapacity,
-      Math.ceil(records.length / maxLeavesAtHeight2)
-    );
+    const leafCapacity = Math.max(this.defaultLeafCapacity, Math.ceil(records.length / maxLeavesAtHeight2));
 
     // 1. 建立葉節點層與雙向 linklist
     const leaves = [];

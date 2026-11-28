@@ -2,18 +2,14 @@
 // 資料調用層：WordDataAccess（規格書 4.3、4.5，R-64～R-67）
 // Domain 讀寫 words 的唯一入口；索引的維護交給排序策略的索引引擎。
 // ============================================================
-import { AvlIndexEngine, DefaultIndexMediator } from './AvlIndexEngine.js';
-import { IndexRegistry } from './indexes.js';
-export { DefaultIndexMediator };
+import { isSameRecord } from '../record.js';
 export class LocalWordDataAccess {
   engine;
   words = {};
-  /**
-   * @param {import('../typedefs.js').IndexEngine | IndexRegistry} [engine]
-   *   排序策略的索引引擎；傳入 IndexRegistry 時以 AVL 索引引擎包裝，預設為 AVL
-   */
-  constructor(engine = new AvlIndexEngine()) {
-    this.engine = engine instanceof IndexRegistry ? new AvlIndexEngine(engine) : engine;
+  /** @param {import('../typedefs.js').IndexEngine} engine 排序策略的索引引擎（由排序策略的 createEngine() 建立） */
+  constructor(engine) {
+    if (!engine) throw new Error('LocalWordDataAccess 需要排序策略的索引引擎');
+    this.engine = engine;
   }
   get(wordKey) {
     return Object.hasOwn(this.words, wordKey) ? this.words[wordKey] : null;
@@ -51,10 +47,4 @@ export class LocalWordDataAccess {
   snapshotIndexes() {
     return this.engine.snapshot();
   }
-}
-/** 兩筆紀錄是否為同一筆且資料一致：word_key、tier、freq_times、score 全部相同 */
-export function isSameRecord(a, b) {
-  return (
-    a.word_key === b.word_key && a.tier === b.tier && a.freq_times === b.freq_times && a.score === b.score
-  );
 }

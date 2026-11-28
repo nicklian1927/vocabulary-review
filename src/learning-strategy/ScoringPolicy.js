@@ -1,7 +1,7 @@
 // ============================================================
 // 策略介面 2：計分（R-01、R-02、R-40、R-52）
 // ============================================================
-import { TIERS } from '../types.js';
+import { TIERS } from '../constants.js';
 export class ConfigScoringPolicy {
   config;
   strategyId;

@@ -3,12 +3,14 @@
  * - 與排序策略無關：策略差異由 fixture 的 strategy.sortFields 決定
  * - 與索引結構無關：結構專屬的監看與檢查由「索引結構轉接器」提供（見 useIndex）
  */
-import { WordIndexBPlusSystem } from "../../../src/word-index/index.js";
+import { WordIndexBPlusSystem } from '../../../src/word-index/index.js';
 
-export const ALL_TREES = ["freqTimesTree", "tierScoreTree", "tierFreqTimesTree", "tierScoreFreqTimesTree"];
-export const FIELDS = ["tier", "freq_times", "score"];
+export const ALL_TREES = ['freqTimesTree', 'tierScoreTree', 'tierFreqTimesTree', 'tierScoreFreqTimesTree'];
+export const FIELDS = ['tier', 'freq_times', 'score'];
 
-export function fail(msg) { throw new Error(msg); }
+export function fail(msg) {
+  throw new Error(msg);
+}
 export const eqArr = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 // ---------- 索引結構轉接器 ----------
@@ -17,9 +19,11 @@ export const eqArr = (a, b) => a.length === b.length && a.every((v, i) => v === 
 //   watchAdjust(tree, onAdjust)  監看「需要調整位置」的操作，每發生一次呼叫 onAdjust()
 //   invariants(S, sys)           結構專屬的一致性檢查（checkAll 最後會呼叫）
 let INDEX = null;
-export function useIndex(adapter) { INDEX = adapter; }
+export function useIndex(adapter) {
+  INDEX = adapter;
+}
 function requireIndex() {
-  if (!INDEX) fail("尚未指定索引結構轉接器（請在 run.js 呼叫 useIndex）");
+  if (!INDEX) fail('尚未指定索引結構轉接器（請在 run.js 呼叫 useIndex）');
   return INDEX;
 }
 
@@ -49,7 +53,9 @@ export class Model {
     if (i === -1) i = this.arr.length;
     this.arr.splice(i, 0, { ...w });
   }
-  insert(w) { this._insertAfterEquals(w); }
+  insert(w) {
+    this._insertAfterEquals(w);
+  }
   update(key, patch) {
     const i = this.arr.findIndex((x) => x.word_key === key);
     if (i === -1) return;
@@ -57,13 +63,18 @@ export class Model {
     const neu = { ...old };
     for (const f of FIELDS) if (patch[f] !== undefined) neu[f] = patch[f];
     if (this.cmp(old, neu) === 0) this.arr[i] = neu;
-    else { this.arr.splice(i, 1); this._insertAfterEquals(neu); }
+    else {
+      this.arr.splice(i, 1);
+      this._insertAfterEquals(neu);
+    }
   }
   delete(key) {
     const i = this.arr.findIndex((x) => x.word_key === key);
     if (i !== -1) this.arr.splice(i, 1);
   }
-  keys() { return this.arr.map((x) => x.word_key); }
+  keys() {
+    return this.arr.map((x) => x.word_key);
+  }
 }
 
 // ---------- 建立受測系統 ----------
@@ -75,7 +86,9 @@ export function setup(S, list) {
   const model = new Model(S, list);
   const tree = sys[S.tree];
   sys.adjustCalls = 0;
-  requireIndex().watchAdjust(tree, () => { sys.adjustCalls += 1; });
+  requireIndex().watchAdjust(tree, () => {
+    sys.adjustCalls += 1;
+  });
   return { sys, model, tree };
 }
 
@@ -90,10 +103,11 @@ export function checkAll(S, sys, model) {
   const keys = sys.toKeyArray(S.tree);
 
   const exp = model.keys();
-  if (!eqArr(keys, exp)) fail(`順序不符\n      預期 ${exp.join(",")}\n      實際 ${keys.join(",")}`);
+  if (!eqArr(keys, exp)) fail(`順序不符\n      預期 ${exp.join(',')}\n      實際 ${keys.join(',')}`);
 
   for (let i = 1; i < keys.length; i++) {
-    if (cmp(sys.words[keys[i - 1]], sys.words[keys[i]]) > 0) fail(`排序違反策略：${keys[i - 1]} > ${keys[i]}`);
+    if (cmp(sys.words[keys[i - 1]], sys.words[keys[i]]) > 0)
+      fail(`排序違反策略：${keys[i - 1]} > ${keys[i]}`);
   }
 
   const wk = Object.keys(sys.words).sort();
@@ -110,7 +124,8 @@ export function checkAll(S, sys, model) {
 /** 指定順序（fixture 手算的驗收結果） */
 export function expectOrder(S, sys, expected) {
   const keys = sys.toKeyArray(S.tree);
-  if (!eqArr(keys, expected)) fail(`指定順序不符\n      預期 ${expected.join(",")}\n      實際 ${keys.join(",")}`);
+  if (!eqArr(keys, expected))
+    fail(`指定順序不符\n      預期 ${expected.join(',')}\n      實際 ${keys.join(',')}`);
 }
 
 /** 執行編輯並驗收：調整 / 不調整判斷、欄位已更新、整體一致性 */
@@ -119,7 +134,8 @@ export function doUpdate(S, sys, model, key, patch, shouldAdjust) {
   sys.update(key, patch);
   model.update(key, patch);
   const adjusted = sys.adjustCalls > before;
-  if (adjusted !== shouldAdjust) fail(`調整判斷錯誤：預期${shouldAdjust ? "調整" : "不調整"}，實際${adjusted ? "調整" : "不調整"}`);
+  if (adjusted !== shouldAdjust)
+    fail(`調整判斷錯誤：預期${shouldAdjust ? '調整' : '不調整'}，實際${adjusted ? '調整' : '不調整'}`);
   const w = sys.words[key];
   for (const f of FIELDS) if (patch[f] !== undefined && w[f] !== patch[f]) fail(`${key}.${f} 未更新`);
   checkAll(S, sys, model);
@@ -130,9 +146,12 @@ export function doUpdate(S, sys, model, key, patch, shouldAdjust) {
 export function expectOnlyRemoved(before, after, removed) {
   const exp = before.filter((r) => r !== removed);
   if (after.length !== exp.length || after.some((r, i) => r !== exp[i])) {
-    fail(`刪除結果不符\n      預期 ${exp.map((r) => r.word_key).join(",")}\n      實際 ${after.map((r) => r.word_key).join(",")}`);
+    fail(
+      `刪除結果不符\n      預期 ${exp.map((r) => r.word_key).join(',')}\n      實際 ${after.map((r) => r.word_key).join(',')}`,
+    );
   }
 }
 export function expectUnchanged(before, after) {
-  if (after.length !== before.length || after.some((r, i) => r !== before[i])) fail("不應刪除任何紀錄，但索引內容已改變");
+  if (after.length !== before.length || after.some((r, i) => r !== before[i]))
+    fail('不應刪除任何紀錄，但索引內容已改變');
 }

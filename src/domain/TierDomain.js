@@ -2,7 +2,7 @@
 // Tier Domain：新字載入、計分、跨 Tier 搬移（R-03、R-40～R-42、R-16）
 // 所有寫入都透過 WordDataAccess（R-65、R-66）
 // ============================================================
-import { isSameRecord } from '../data/WordDataAccess.js';
+import { isSameRecord } from '../record.js';
 export class TierDomain {
   data;
   frequency;

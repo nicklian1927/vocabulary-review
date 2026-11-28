@@ -1,7 +1,7 @@
 // ============================================================
 // 取得單字 Domain（協調者）：出題與結算（流程 5.2、5.3）
 // ============================================================
-import { ANSWER_RESULTS, isTierId } from '../types.js';
+import { ANSWER_RESULTS, isTierId } from '../constants.js';
 import { hasWordsIn } from '../selection/selection.js';
 export class WordSelectionService {
   strategies;

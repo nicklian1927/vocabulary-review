@@ -7,7 +7,7 @@ import {
   LocalWordDataAccess,
   TierFreqTimesIndex,
   VocabularyReview,
-} from '../src/index.js';
+} from '../../src/index.js';
 import {
   createHarness,
   ctx,
@@ -263,12 +263,18 @@ describe('學習紀錄（只在記憶體）與策略清單', () => {
     h.app.settle({ record: q.record, tier_plan: q.tier_plan, result: 'CORRECT' });
     const after = h.stored();
     // 同一份舊資料再交一次：紀錄已經改變 → 拋錯
-    expect(() => h.app.settle({ record: q.record, tier_plan: q.tier_plan, result: 'CORRECT' })).toThrow(/舊資料已過期/);
+    expect(() => h.app.settle({ record: q.record, tier_plan: q.tier_plan, result: 'CORRECT' })).toThrow(
+      /舊資料已過期/,
+    );
     // 欄位被改過的副本 → 拋錯
     const forged = { ...h.stored().words.ideal, score: 99 };
     expect(() => h.app.settle({ record: forged, tier_plan: 3, result: 'CORRECT' })).toThrow(/舊資料已過期/);
-    expect(() => h.app.settle({ record: { ...forged, word_key: 'nope' }, tier_plan: 3, result: 'CORRECT' })).toThrow(/單字不存在/);
-    expect(() => h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' })).toThrow(/record 不正確/);
+    expect(() =>
+      h.app.settle({ record: { ...forged, word_key: 'nope' }, tier_plan: 3, result: 'CORRECT' }),
+    ).toThrow(/單字不存在/);
+    expect(() => h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' })).toThrow(
+      /record 不正確/,
+    );
     expect(h.stored()).toEqual(after);
   });
   test('出題後跨過 24 小時再出題，前一題的紀錄已過期', () => {
@@ -277,7 +283,9 @@ describe('學習紀錄（只在記憶體）與策略清單', () => {
     h.clock.set('2026-11-29T04:00:00+08:00');
     const second = h.app.nextQuestion(); // 時間扣分改變了 score
     expect(second.record.score).toBe(41);
-    expect(() => h.app.settle({ record: first.record, tier_plan: first.tier_plan, result: 'CORRECT' })).toThrow(/舊資料已過期/);
+    expect(() =>
+      h.app.settle({ record: first.record, tier_plan: first.tier_plan, result: 'CORRECT' }),
+    ).toThrow(/舊資料已過期/);
     h.app.settle({ record: second.record, tier_plan: second.tier_plan, result: 'CORRECT' });
     expect(h.stored().words.ideal.score).toBe(48);
   });
@@ -317,7 +325,11 @@ describe('學習紀錄（只在記憶體）與策略清單', () => {
     const h = createHarness();
     expect(h.app.listStrategies()).toEqual([
       { strategy_id: 'FORGETTING_CURVE', strategy_name: '標準遺忘曲線型', scheduler: 'QUOTA_ROUND_ROBIN' },
-      { strategy_id: 'NEW_WORD_SPRINT', strategy_name: '新字衝刺／擴充詞彙型', scheduler: 'QUOTA_ROUND_ROBIN' },
+      {
+        strategy_id: 'NEW_WORD_SPRINT',
+        strategy_name: '新字衝刺／擴充詞彙型',
+        scheduler: 'QUOTA_ROUND_ROBIN',
+      },
       { strategy_id: 'RANDOM_TIER', strategy_name: '隨機階層型', scheduler: 'RANDOM_TIER' },
     ]);
   });
@@ -326,7 +338,9 @@ describe('學習紀錄（只在記憶體）與策略清單', () => {
     expect(() => new VocabularyReview({})).toThrow(/options.strategies/);
     expect(() => new VocabularyReview({ strategies: [sprint] })).toThrow(/FORGETTING_CURVE/);
     expect(() => new VocabularyReview({ strategies: [fc, fc] })).toThrow(/重複/);
-    expect(() => new VocabularyReview({ strategies: [{ ...fc, cycle: { ...fc.cycle, size: 99 } }] })).toThrow(/不一致/);
+    expect(() => new VocabularyReview({ strategies: [{ ...fc, cycle: { ...fc.cycle, size: 99 } }] })).toThrow(
+      /不一致/,
+    );
   });
 });
 describe('排序策略', () => {
@@ -456,7 +470,7 @@ describe('排序策略', () => {
 describe('Scenario 24～27：資料調用介面', () => {
   const sample = () => [w('apple', 1, 12, 15), w('banana', 2, 5, 25), w('cherry', 1, 30, 8)];
   const dataAccess = (registry = createDefaultIndexRegistry()) => {
-    const da = new LocalWordDataAccess(registry);
+    const da = new LocalWordDataAccess(new AvlIndexEngine(registry));
     da.load({}, {});
     return da;
   };

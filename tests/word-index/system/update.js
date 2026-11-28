@@ -4,13 +4,13 @@
  * - 27 種組合：fixture.combos（增減幅度由 fixture 提供，是否調整由 sortFields 推導）
  * - 其他：連續編輯、改回原值、逐筆改 tier、不存在的 key
  */
-import { test } from "../framework/runner.js";
-import { setup, checkAll, expectOrder, doUpdate, changesSort, fail } from "../framework/harness.js";
+import { test } from '../../shared/runner.js';
+import { setup, checkAll, expectOrder, doUpdate, changesSort, fail } from '../framework/harness.js';
 
 const STATE_LABELS = {
-  tier:       ["不變", "升階", "降階"],
-  score:      ["不變", "加分", "扣分"],
-  freq_times: ["不變", "增加", "減少"],
+  tier: ['不變', '升階', '降階'],
+  score: ['不變', '加分', '扣分'],
+  freq_times: ['不變', '增加', '減少'],
 };
 
 export default function updateSuite(F) {
@@ -21,7 +21,7 @@ export default function updateSuite(F) {
   for (const { group, name, key, patch, adjust, order } of F.updates) {
     test(F, `編輯 ${group}`, `${key} ${name}`, () => {
       // fixture 自我檢查：手寫的「是否調整」必須與策略排序欄位一致，避免資料寫錯
-      if (adjust !== changesSort(S, baseOf(key), patch)) fail("fixture 矛盾：adjust 與策略排序欄位不一致");
+      if (adjust !== changesSort(S, baseOf(key), patch)) fail('fixture 矛盾：adjust 與策略排序欄位不一致');
       const { sys, model } = setup(S, F.base);
       doUpdate(S, sys, model, key, patch, adjust);
       expectOrder(S, sys, order);
@@ -40,7 +40,7 @@ export default function updateSuite(F) {
           if (s) patch.score = rec.score + deltas.score[s - 1];
           if (f) patch.freq_times = rec.freq_times + deltas.freq_times[f - 1];
           const adjust = changesSort(S, rec, patch);
-          const label = `tier ${STATE_LABELS.tier[t]} / score ${STATE_LABELS.score[s]} / freq ${STATE_LABELS.freq_times[f]} → ${adjust ? "調整" : "不調整"}`;
+          const label = `tier ${STATE_LABELS.tier[t]} / score ${STATE_LABELS.score[s]} / freq ${STATE_LABELS.freq_times[f]} → ${adjust ? '調整' : '不調整'}`;
           test(F, `編輯 27 種組合（${targetName} ${key}）`, label, () => {
             const { sys, model } = setup(S, F.base);
             doUpdate(S, sys, model, key, patch, adjust);
@@ -51,19 +51,19 @@ export default function updateSuite(F) {
   }
 
   // ---- 其他 ----
-  test(F, "編輯 其他", "不存在的 key 回傳 null", () => {
+  test(F, '編輯 其他', '不存在的 key 回傳 null', () => {
     const { sys, model } = setup(S, F.base);
-    if (sys.update("zzz", { tier: 1 }) !== null) fail("應回傳 null");
+    if (sys.update('zzz', { tier: 1 }) !== null) fail('應回傳 null');
     checkAll(S, sys, model);
   });
 
-  test(F, "編輯 其他", "同一筆連續編輯多次（調整與不調整交錯）", () => {
+  test(F, '編輯 其他', '同一筆連續編輯多次（調整與不調整交錯）', () => {
     const { sys, model } = setup(S, F.base);
     const { key, steps } = F.editSequence;
     for (const [patch, adjust] of steps) doUpdate(S, sys, model, key, patch, adjust);
   });
 
-  test(F, "編輯 其他", "改了又改回原值（排到相等鍵之後）", () => {
+  test(F, '編輯 其他', '改了又改回原值（排到相等鍵之後）', () => {
     const { sys, model } = setup(S, F.base);
     const { key, away, back, order } = F.revert;
     doUpdate(S, sys, model, key, away, true);
@@ -71,7 +71,7 @@ export default function updateSuite(F) {
     expectOrder(S, sys, order);
   });
 
-  test(F, "編輯 其他", "編輯所有紀錄（逐筆 tier+1）", () => {
+  test(F, '編輯 其他', '編輯所有紀錄（逐筆 tier+1）', () => {
     const { sys, model } = setup(S, F.base);
     for (const w of F.base) {
       const patch = { tier: w.tier + 1 };

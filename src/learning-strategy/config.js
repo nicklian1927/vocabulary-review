@@ -1,7 +1,24 @@
 // ============================================================
 // 策略設定檔驗證（規格書 3.5：cycle.size 必須等於配額加總）
 // ============================================================
-import { ANSWER_RESULTS, TIERS } from '../types.js';
+import { ANSWER_RESULTS, TIERS } from '../constants.js';
+import { DEFAULT_SCORING_STRATEGY_ID } from './StrategyManager.js';
+/** 驗證學習策略清單：不可為空、每份都要通過 validateStrategyConfig、id 不可重複、必須包含預設策略 */
+export function validateStrategyConfigs(strategies) {
+  if (!Array.isArray(strategies) || strategies.length === 0) {
+    throw new Error('請傳入策略設定 options.strategies');
+  }
+  const configs = strategies.map((c) => validateStrategyConfig(structuredClone(c)));
+  const ids = new Set();
+  for (const c of configs) {
+    if (ids.has(c.strategy_id)) throw new Error(`策略 id 重複：${c.strategy_id}`);
+    ids.add(c.strategy_id);
+  }
+  if (!ids.has(DEFAULT_SCORING_STRATEGY_ID)) {
+    throw new Error(`策略設定必須包含預設策略 ${DEFAULT_SCORING_STRATEGY_ID}`);
+  }
+  return configs;
+}
 export function validateStrategyConfig(raw) {
   const c = raw;
   const fail = (msg) => {

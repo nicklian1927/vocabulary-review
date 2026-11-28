@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { createInitialState, VocabularyReview } from '../src/index.js';
-const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
+import { createInitialState, VocabularyReview } from '../../src/index.js';
+const PUBLIC = fileURLToPath(new URL('../../public', import.meta.url));
 /** 讀 public/ 下所有 JSON，當作靜態檔 */
 function loadPublicFiles() {
   const out = {};
@@ -33,7 +33,11 @@ export function fixedRandom(values) {
   let i = 0;
   return { nextInt: () => values[i++ % values.length] };
 }
-export const STRATEGIES = ['strategy_forgetting_curve.json', 'strategy_new_word_sprint.json', 'strategy_random_tier.json'];
+export const STRATEGIES = [
+  'strategy_forgetting_curve.json',
+  'strategy_new_word_sprint.json',
+  'strategy_random_tier.json',
+];
 /** 流程端的工作：讀策略檔後傳給 VocabularyReview */
 export function loadStrategyConfigs() {
   const files = loadPublicFiles();

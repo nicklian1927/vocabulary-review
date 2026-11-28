@@ -6,12 +6,12 @@
  *   node tests/b-plus-tree/run.js
  *   node tests/b-plus-tree/run.js --failed   只列出失敗案例
  */
-import { report } from "../word-index/framework/runner.js";
-import structureSuite from "./structure.js";
-import safetySuite from "./safety.js";
+import { report } from '../shared/runner.js';
+import structureSuite from './structure.js';
+import safetySuite from './safety.js';
 
-const onlyFailed = process.argv.slice(2).includes("--failed");
-const F = { strategy: { name: "b-plus-tree", desc: "套件隔離單元測試，泛型資料" } };
+const onlyFailed = process.argv.slice(2).includes('--failed');
+const F = { strategy: { name: 'b-plus-tree', desc: '套件隔離單元測試，泛型資料' } };
 
 structureSuite(F);
 safetySuite(F);

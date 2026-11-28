@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 // 演算法與模組的單元測試（規格書六）
 import {
+  AvlIndexEngine,
   AvlTree,
   buildSequence,
   DescendingRestartFallback,
@@ -8,12 +9,12 @@ import {
   createDefaultIndexRegistry,
   validateStrategyConfig,
   toLocalIsoString,
-} from '../src/index.js';
+} from '../../src/index.js';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { w } from './helpers.js';
 const readPublic = (f) =>
-  JSON.parse(readFileSync(join(fileURLToPath(new URL('../public', import.meta.url)), f), 'utf8'));
+  JSON.parse(readFileSync(join(fileURLToPath(new URL('../../public', import.meta.url)), f), 'utf8'));
 test('6.1 NEW_WORD_SPRINT 的輪詢序列', () => {
   expect(buildSequence({ 1: 5, 2: 4, 3: 7, 4: 3, 5: 1 }, 20).join(',')).toBe(
     '3,1,2,4,3,1,3,2,5,1,3,4,2,3,1,3,4,2,1,3',
@@ -58,7 +59,7 @@ test('AVL 樹：隨機插入與刪除後仍與排序結果一致', () => {
   );
 });
 test('載入時 indexes 與 words 不一致會重新排序（8.3）', () => {
-  const da = new LocalWordDataAccess(createDefaultIndexRegistry());
+  const da = new LocalWordDataAccess(new AvlIndexEngine(createDefaultIndexRegistry()));
   da.load({ a: w('a', 1, 3, 10), b: w('b', 1, 1, 12) }, { freq_times: ['a', 'b'], tier_freq_times: ['a'] });
   expect(da.snapshotIndexes()).toEqual({
     freq_times: ['b', 'a'],

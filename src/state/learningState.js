@@ -1,7 +1,7 @@
 // ============================================================
 // 學習紀錄：只存在記憶體。要不要保存、存到哪裡由介面或流程端決定。
 // ============================================================
-import { TIERS, tierKey } from '../types.js';
+import { TIERS, tierKey } from '../constants.js';
 export const SCHEMA_VERSION = 1;
 export const noopProcessor = { process: (s) => s };
 /**

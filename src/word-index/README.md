@@ -40,8 +40,7 @@ src/b-plus-tree/                     通用 B+ Tree 索引套件（與物件型�
 src/word-index/                      詞彙資料層
 ├── index.js                         對外出口（請從這裡 import）
 ├── WordIndexBPlusSystem.js          系統主體：主資料 + 四棵索引，負責把 word_key / 欄位知識注入 BPlusTree
-└── models/
-    └── WordRecord.js                詞彙紀錄（不可變，更新時產生新物件）
+└── WordRecord.js                    詞彙紀錄（不可變，更新時產生新物件）；只在 word-index 內部使用，專案入口 src/index.js 不匯出
 
 tests/b-plus-tree/                   套件隔離單元測試：泛型資料，不依賴 WordRecord/WordIndexBPlusSystem
 tests/word-index/                    詞彙資料層測試（見「測試」章節）
@@ -218,12 +217,12 @@ node tests/word-index/run.js tierScore freqTimes  # 可指定多個
 
 ```
 tests/word-index/
-├── run.js                  測試入口
-├── smoke.js                基本測試
+├── run.js                  測試入口（也會執行 smoke.js）
+├── smoke.js                基本測試，也可以單獨執行 node tests/word-index/smoke.js
 ├── fixtures/               各排序策略的驗收資料：策略定義、輸入、預期結果
 ├── system/                 系統行為測試：只透過對外 API
 ├── indexes/b-plus-tree/    B+ Tree 專屬：轉接器、結構測試、刪除定位安全性
-└── framework/              參考模型、驗收檢查、執行器
+└── framework/              參考模型、驗收檢查（執行器在 tests/shared/runner.js，與 tests/b-plus-tree/ 共用）
 ```
 
 每個排序策略都會跑：**系統行為測試 + 索引結構測試**。

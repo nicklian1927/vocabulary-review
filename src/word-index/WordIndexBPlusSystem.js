@@ -1,5 +1,5 @@
-import { WordRecord } from "./models/WordRecord.js";
-import { BPlusTree, createCompositeComparator } from "../b-plus-tree/index.js";
+import { WordRecord } from './WordRecord.js';
+import { BPlusTree, createCompositeComparator } from '../b-plus-tree/index.js';
 
 /**
  * 判斷兩筆詞彙紀錄是否為同一筆（注入給 BPlusTree 的 identify 策略）：
@@ -31,7 +31,7 @@ export class WordIndexBPlusSystem {
 
     // 1. 依 freq_times 排序
     this.freqTimesTree = new BPlusTree({
-      name: "freqTimesTree",
+      name: 'freqTimesTree',
       comparator: createCompositeComparator([(w) => w.freq_times]),
       identify: sameWordRecord,
       toKey: toWordKey,
@@ -39,7 +39,7 @@ export class WordIndexBPlusSystem {
 
     // 2. 依 tier, score 複合排序（先比 tier，再比 score，不相加）
     this.tierScoreTree = new BPlusTree({
-      name: "tierScoreTree",
+      name: 'tierScoreTree',
       comparator: createCompositeComparator([(w) => w.tier, (w) => w.score]),
       identify: sameWordRecord,
       toKey: toWordKey,
@@ -47,7 +47,7 @@ export class WordIndexBPlusSystem {
 
     // 3. 依 tier, freq_times 複合排序（先比 tier，再比 freq_times，不相加）
     this.tierFreqTimesTree = new BPlusTree({
-      name: "tierFreqTimesTree",
+      name: 'tierFreqTimesTree',
       comparator: createCompositeComparator([(w) => w.tier, (w) => w.freq_times]),
       identify: sameWordRecord,
       toKey: toWordKey,
@@ -55,7 +55,7 @@ export class WordIndexBPlusSystem {
 
     // 4. 依 tier, score, freq_times 複合排序（先比 tier，再比 score，最後比 freq_times，不相加）
     this.tierScoreFreqTimesTree = new BPlusTree({
-      name: "tierScoreFreqTimesTree",
+      name: 'tierScoreFreqTimesTree',
       comparator: createCompositeComparator([(w) => w.tier, (w) => w.score, (w) => w.freq_times]),
       identify: sameWordRecord,
       toKey: toWordKey,
@@ -144,7 +144,7 @@ export class WordIndexBPlusSystem {
   }
 
   search(treeType, query) {
-    const probe = typeof query === "number" ? { freq_times: query } : query;
+    const probe = typeof query === 'number' ? { freq_times: query } : query;
     return this._getTree(treeType).search(probe);
   }
 

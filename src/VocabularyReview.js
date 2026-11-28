@@ -5,7 +5,7 @@
 //   - 單字詳細內容、檔案讀取、保存、呼叫時機都由介面或流程端處理
 //   - 學習紀錄只存在記憶體：init() 重設、loadLearningState() 放入、getLearningState() 取出
 // ============================================================
-import { mathRandom, systemClock } from './types.js';
+import { mathRandom, systemClock } from './constants.js';
 import {
   DEFAULT_SORT_STRATEGIES,
   DEFAULT_SORT_STRATEGY_ID,
@@ -24,12 +24,12 @@ import {
   noopProcessor,
   normalizeState,
 } from './state/learningState.js';
-import { validateStrategyConfig } from './strategy/config.js';
+import { validateStrategyConfigs } from './learning-strategy/config.js';
 import {
   createDefaultStrategyRegistry,
   DEFAULT_SCORING_STRATEGY_ID,
   StrategyManager,
-} from './strategy/StrategyManager.js';
+} from './learning-strategy/StrategyManager.js';
 /**
  * 對外入口。對外操作：init、loadLearningState、getLearningState、listStrategies、
  * requestStrategySwitch、listSortStrategies、switchSortStrategy、addWords、nextQuestion、settle、search。
@@ -54,7 +54,7 @@ export class VocabularyReview {
    */
   constructor(options) {
     this.options = options ?? {};
-    this.configs = validateStrategies(this.options.strategies);
+    this.configs = validateStrategyConfigs(this.options.strategies);
     this.sortStrategies = validateSortStrategies(this.options.sortStrategies ?? DEFAULT_SORT_STRATEGIES);
     this.sortStrategyId = this.options.sortStrategyId ?? this.defaultSortStrategyId();
     this.sortStrategy(this.sortStrategyId); // 不存在時拋錯
@@ -177,22 +177,15 @@ export class VocabularyReview {
     const sweeper = new DecaySweeper(state, data, tiers, frequency, scoring, this.clock);
     const picker = new LowestFrequencyPicker(state, data, frequency);
     const fallback = this.options.fallback ?? new DescendingRestartFallback();
-    const selection = new WordSelectionService(strategies, sweeper, fallback, picker, tiers, data, this.clock);
+    const selection = new WordSelectionService(
+      strategies,
+      sweeper,
+      fallback,
+      picker,
+      tiers,
+      data,
+      this.clock,
+    );
     return { state, data, tiers, strategies, selection };
   }
-}
-function validateStrategies(strategies) {
-  if (!Array.isArray(strategies) || strategies.length === 0) {
-    throw new Error('請傳入策略設定 options.strategies');
-  }
-  const configs = strategies.map((c) => validateStrategyConfig(structuredClone(c)));
-  const ids = new Set();
-  for (const c of configs) {
-    if (ids.has(c.strategy_id)) throw new Error(`策略 id 重複：${c.strategy_id}`);
-    ids.add(c.strategy_id);
-  }
-  if (!ids.has(DEFAULT_SCORING_STRATEGY_ID)) {
-    throw new Error(`策略設定必須包含預設策略 ${DEFAULT_SCORING_STRATEGY_ID}`);
-  }
-  return configs;
 }

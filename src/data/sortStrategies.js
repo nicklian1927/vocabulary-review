@@ -31,7 +31,8 @@ export function validateSortStrategies(list) {
       throw new Error('排序策略缺少 sort_strategy_id');
     }
     if (ids.has(s.sort_strategy_id)) throw new Error(`排序策略 id 重複：${s.sort_strategy_id}`);
-    if (typeof s.createEngine !== 'function') throw new Error(`排序策略缺少 createEngine：${s.sort_strategy_id}`);
+    if (typeof s.createEngine !== 'function')
+      throw new Error(`排序策略缺少 createEngine：${s.sort_strategy_id}`);
     ids.add(s.sort_strategy_id);
   }
   return [...list];

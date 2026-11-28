@@ -82,7 +82,7 @@ flowchart TB
     State["learningState.js<br/>state/ · 空白紀錄、補齊欄位"]
   end
 
-  subgraph S2["策略（strategy/）"]
+  subgraph S2["學習策略（learning-strategy/）"]
     Manager["StrategyManager<br/>策略組裝、切換、開新的一輪"]
     Schedulers["schedulers.js<br/>配額輪詢 / 隨機 Tier"]
     Scoring["ScoringPolicy<br/>權重、Tier 區間、時間扣分"]
@@ -113,12 +113,13 @@ src/
   index.js                         匯出所有模組
   VocabularyReview.js              對外入口
   typedefs.js                      資料結構與可抽換介面的 JSDoc
-  types.js                         常數與小工具（TIERS、tierKey…）
+  constants.js                     常數與小工具（TIERS、tierKey…）
+  record.js                        WordRecord 共用工具（isSameRecord）
   service/WordSelectionService.js  出題與結算的協調者
-  strategy/schedulers.js           出題排程：配額輪詢、RANDOM_TIER
-  strategy/ScoringPolicy.js        計分：權重、區間、時間扣分
-  strategy/StrategyManager.js      策略組裝與切換
-  strategy/config.js               策略檔驗證
+  learning-strategy/schedulers.js  出題排程：配額輪詢、RANDOM_TIER
+  learning-strategy/ScoringPolicy.js 計分：權重、區間、時間扣分
+  learning-strategy/StrategyManager.js 策略組裝與切換
+  learning-strategy/config.js      學習策略檔驗證
   selection/selection.js           遞補與選字
   domain/TierDomain.js             新字載入、計分、跨 Tier 搬移
   domain/FrequencyDomain.js        freq_min / freq_max 維護
@@ -345,9 +346,9 @@ flowchart LR
 
 要新增一種排程方式，在 `StrategyRegistry.registerScheduler()` 註冊新的 scheduler，並實作 `nextTierPlan`、`onAnswered`、`isCycleEnd`、`startNewCycle`。只調整權重或配額的話，新增一個策略檔就好。
 
-**測試**：`npm test` 會跑全部：vitest 66 個，加上 b-plus-tree 與 word-index 自己的測試。
+**測試**：`npm test` 會跑全部：vitest 68 個，加上 b-plus-tree 與 word-index 自己的測試。
 
-- `tests/scenarios.test.js`：規格書的 BDD 情境，以及學習紀錄與策略清單的情境
-- `tests/units.test.js`：AVL 樹、輪詢序列、遞補、策略檔驗證等演算法
-- `tests/helpers.js`：假時鐘、固定亂數、`makeState()` 組合測試用的紀錄；情境 1～17 會在兩種排序策略下各跑一次
-- `tests/b-plus-tree/`、`tests/word-index/`：兩個模組原本的測試，`npm run test:b-plus-tree`、`npm run test:word-index` 可單獨執行
+- `tests/review/scenarios.test.js`：規格書的 BDD 情境，以及學習紀錄與策略清單的情境
+- `tests/review/units.test.js`：AVL 樹、輪詢序列、遞補、策略檔驗證等演算法
+- `tests/review/helpers.js`：假時鐘、固定亂數、`makeState()` 組合測試用的紀錄；情境 1～17 會在兩種排序策略下各跑一次
+- `tests/b-plus-tree/`、`tests/word-index/`：兩個模組原本的測試，`npm run test:b-plus-tree`、`npm run test:word-index` 可單獨執行；兩者共用 `tests/shared/runner.js`，word-index 的 `smoke.js` 也會一起執行
