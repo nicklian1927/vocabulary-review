@@ -48,14 +48,14 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
     });
     test('3 答對加分且留在原 Tier', async () => {
       const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
-      h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' });
+      h.app.settle({ record: h.stored().words.ideal, tier_plan: 3, result: 'CORRECT' });
       const s = h.stored();
       expect(s.words.ideal).toEqual(w('ideal', 3, 1, 52));
       expect(s.tiers['tier-3'].freq_max).toBe(1);
     });
     test('4 NEUTRAL 持平', async () => {
       const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
-      h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'NEUTRAL' });
+      h.app.settle({ record: h.stored().words.ideal, tier_plan: 3, result: 'NEUTRAL' });
       expect(h.stored().words.ideal).toEqual(w('ideal', 3, 1, 45));
     });
     test('5 跨 Tier 搬移與頻率重設', async () => {
@@ -64,7 +64,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
           tiers: { 3: { freq_min: 0, freq_max: 0 }, 4: { freq_min: 2, freq_max: 6 } },
         }),
       );
-      h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' });
+      h.app.settle({ record: h.stored().words.ideal, tier_plan: 3, result: 'CORRECT' });
       const s = h.stored();
       expect(s.words.ideal).toEqual(w('ideal', 4, 1, 62));
       expect(s.tiers['tier-4']).toMatchObject({ freq_min: 2, freq_max: 6 });
@@ -80,7 +80,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       for (let i = 0; i < 20; i++) {
         const r = q(h.app.nextQuestion());
         plans.push(r.tier_plan);
-        h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'NEUTRAL' });
+        h.app.settle({ record: r.record, tier_plan: r.tier_plan, result: 'NEUTRAL' });
       }
       expect(plans.join(',')).toBe('1,2,3,1,4,2,3,1,5,1,2,3,1,2,3,1,4,2,3,1');
       expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
@@ -92,7 +92,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 });
       const again = q(h.app.nextQuestion());
       expect(again.tier_plan).toBe(1);
-      expect(again.word_key).toBe(first.word_key);
+      expect(again.record).toEqual(first.record);
     });
     test('8 遞補並扣原計畫配額', async () => {
       const h = harnessWithState(
@@ -101,7 +101,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       const r = q(h.app.nextQuestion());
       expect(r.tier_plan).toBe(2);
       expect(r.tier_actual).toBe(3);
-      h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'NEUTRAL' });
+      h.app.settle({ record: r.record, tier_plan: r.tier_plan, result: 'NEUTRAL' });
       expect(h.stored().cycle_state.remaining_quotas).toEqual({ 1: 6, 2: 4, 3: 5, 4: 2, 5: 1 });
     });
     test('9 題庫為空', async () => {
@@ -117,7 +117,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       );
       const r = q(h.app.nextQuestion());
       // 同 Tier、同 freq_times：AVL 依 word_key 取 apple；B+ Tree 依加入順序取先加入的 bread
-      expect(r.word_key).toBe(SORT === 'AVL_TREE' ? 'apple' : 'bread');
+      expect(r.record.word_key).toBe(SORT === 'AVL_TREE' ? 'apple' : 'bread');
       expect(h.stored().tiers['tier-2'].freq_min).toBe(1);
     });
     test('11 防偏移觸發', async () => {
@@ -128,7 +128,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
         }),
       );
       const r = q(h.app.nextQuestion());
-      expect(r.word_key).toBe('bread');
+      expect(r.record.word_key).toBe('bread');
       expect(h.stored().tiers['tier-2'].freq_min).toBe(2);
     });
   });
@@ -170,7 +170,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       );
       const r = q(h.app.nextQuestion());
       expect(r.tier_plan).toBe(3);
-      h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'CORRECT' });
+      h.app.settle({ record: r.record, tier_plan: r.tier_plan, result: 'CORRECT' });
       const s = h.stored();
       expect(s.words.ideal.score).toBe(55);
       expect(s.cycle_state.remaining_quotas).toEqual({ 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 });
@@ -179,7 +179,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       const h = harnessWithState(makeState(wordsInAllTiers()));
       const answer = () => {
         const r = q(h.app.nextQuestion());
-        h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'NEUTRAL' });
+        h.app.settle({ record: r.record, tier_plan: r.tier_plan, result: 'NEUTRAL' });
       };
       for (let i = 0; i < 12; i++) answer();
       h.app.requestStrategySwitch('NEW_WORD_SPRINT');
@@ -197,7 +197,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       const h = harnessWithState(makeState(wordsInAllTiers()));
       for (let i = 0; i < 4; i++) {
         const r = q(h.app.nextQuestion());
-        h.app.settle({ word_key: r.word_key, tier_plan: r.tier_plan, result: 'NEUTRAL' });
+        h.app.settle({ record: r.record, tier_plan: r.tier_plan, result: 'NEUTRAL' });
       }
       const saved = h.app.getLearningState();
       expect(saved.cycle_state.remaining_quotas).toEqual({ 1: 5, 2: 4, 3: 4, 4: 2, 5: 1 });
@@ -249,13 +249,43 @@ describe('學習紀錄（只在記憶體）與策略清單', () => {
   });
   test('出題只回傳紀錄資訊，不含單字內容', () => {
     const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
-    expect(h.app.nextQuestion()).toEqual({ kind: 'QUESTION', word_key: 'ideal', tier_plan: 1, tier_actual: 3 });
+    expect(h.app.nextQuestion()).toEqual({
+      kind: 'QUESTION',
+      record: { word_key: 'ideal', tier: 3, freq_times: 0, score: 45 },
+      tier_plan: 1,
+      tier_actual: 3,
+    });
+  });
+  test('結算帶回出題時的 WordRecord；舊資料過期或不存在時拋錯且不更新', () => {
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    const q = h.app.nextQuestion();
+    expect(Object.isFrozen(q.record)).toBe(true);
+    h.app.settle({ record: q.record, tier_plan: q.tier_plan, result: 'CORRECT' });
+    const after = h.stored();
+    // 同一份舊資料再交一次：紀錄已經改變 → 拋錯
+    expect(() => h.app.settle({ record: q.record, tier_plan: q.tier_plan, result: 'CORRECT' })).toThrow(/舊資料已過期/);
+    // 欄位被改過的副本 → 拋錯
+    const forged = { ...h.stored().words.ideal, score: 99 };
+    expect(() => h.app.settle({ record: forged, tier_plan: 3, result: 'CORRECT' })).toThrow(/舊資料已過期/);
+    expect(() => h.app.settle({ record: { ...forged, word_key: 'nope' }, tier_plan: 3, result: 'CORRECT' })).toThrow(/單字不存在/);
+    expect(() => h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' })).toThrow(/record 不正確/);
+    expect(h.stored()).toEqual(after);
+  });
+  test('出題後跨過 24 小時再出題，前一題的紀錄已過期', () => {
+    const h = harnessWithState(makeState([w('ideal', 3, 0, 45)]));
+    const first = h.app.nextQuestion();
+    h.clock.set('2026-11-29T04:00:00+08:00');
+    const second = h.app.nextQuestion(); // 時間扣分改變了 score
+    expect(second.record.score).toBe(41);
+    expect(() => h.app.settle({ record: first.record, tier_plan: first.tier_plan, result: 'CORRECT' })).toThrow(/舊資料已過期/);
+    h.app.settle({ record: second.record, tier_plan: second.tier_plan, result: 'CORRECT' });
+    expect(h.stored().words.ideal.score).toBe(48);
   });
   test('傳入的紀錄與取出的紀錄都是副本', () => {
     const input = makeState([w('ideal', 3, 0, 45)]);
     const before = structuredClone(input);
     const h = harnessWithState(input);
-    h.app.settle({ word_key: 'ideal', tier_plan: 3, result: 'CORRECT' });
+    h.app.settle({ record: h.stored().words.ideal, tier_plan: 3, result: 'CORRECT' });
     expect(input).toEqual(before);
     const out = h.app.getLearningState();
     out.words.ideal.score = 0;

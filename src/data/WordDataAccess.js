@@ -33,7 +33,7 @@ export class LocalWordDataAccess {
     if (oldRecord.word_key !== newRecord.word_key) throw new Error('word_key 不一致');
     const current = this.get(oldRecord.word_key);
     if (!current) throw new Error(`單字不存在：${oldRecord.word_key}`);
-    if (!sameRecord(current, oldRecord)) {
+    if (!isSameRecord(current, oldRecord)) {
       throw new Error(`舊資料已過期：${oldRecord.word_key}（請先以 get() 取得最新資料）`);
     }
     const frozen = Object.freeze({ ...newRecord });
@@ -52,7 +52,8 @@ export class LocalWordDataAccess {
     return this.engine.snapshot();
   }
 }
-function sameRecord(a, b) {
+/** 兩筆紀錄是否為同一筆且資料一致：word_key、tier、freq_times、score 全部相同 */
+export function isSameRecord(a, b) {
   return (
     a.word_key === b.word_key && a.tier === b.tier && a.freq_times === b.freq_times && a.score === b.score
   );

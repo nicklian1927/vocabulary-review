@@ -33,9 +33,9 @@ app.addWords(['ideal', 'zebra']);
 // 4. 出題 → 介面顯示單字內容 → 結算
 const q = app.nextQuestion();
 if (q.kind === 'QUESTION') {
-  const content = vocabulary.words[q.word_key];          // 介面自己查
+  const content = vocabulary.words[q.record.word_key];   // 介面自己查
   const result = await askUser(content);                 // 'CORRECT' | 'NEUTRAL' | 'WRONG'
-  app.settle({ word_key: q.word_key, tier_plan: q.tier_plan, result });
+  app.settle({ record: q.record, tier_plan: q.tier_plan, result }); // 原樣帶回出題時的紀錄
 }
 
 // 5. 保存紀錄
@@ -61,9 +61,9 @@ saveToSomewhere(app.getLearningState());
 | `activeSortStrategyId` | 目前使用的排序策略（getter） | string |
 | `switchSortStrategy(id)` | 切換排序策略，立即生效；學習紀錄保留，索引依新策略重建 | — |
 | `addWords(wordKeys)` | 加入新字的紀錄；已存在的字略過 | 實際新增的 word_key[] |
-| `nextQuestion()` | 依策略取出下一個要複習的字 | `{ kind: 'QUESTION', word_key, tier_plan, tier_actual }` 或 `{ kind: 'NO_WORD' }` |
-| `settle({ word_key, tier_plan, result })` | 作答結果 CORRECT / NEUTRAL / WRONG，依策略調整紀錄 | — |
-| `search(index, query)` | 依索引與條件查詢，給介面或除錯使用 | word_key[] |
+| `nextQuestion()` | 依策略取出下一個要複習的字 | `{ kind: 'QUESTION', record, tier_plan, tier_actual }` 或 `{ kind: 'NO_WORD' }`；record 是完整的 WordRecord（不可變） |
+| `settle({ record, tier_plan, result })` | 作答結果 CORRECT / NEUTRAL / WRONG，依策略調整紀錄。record 與目前紀錄不一致（已過期）時拋錯，不會更新 | — |
+| `search(index, query)` | 依索引與條件查詢，給介面或除錯使用；條件說明見「查詢 search()」 | word_key[]（依排序由左到右） |
 
 建立時的其他選項：`sortStrategyId`、`sortStrategies`、`clock`、`random`、`processor`、`fallback`，說明見「排序策略」與「擴充點與測試」。
 
@@ -148,7 +148,7 @@ flowchart TB
     Q3["3. 排程決定 tier_plan<br/>配額輪詢或隨機 Tier<br/>出題時不扣配額"]
     Q4{"4. 遞補得到 tier_actual<br/>從 tier_plan 往下找有字的 Tier"}
     Q5["5. 挑字<br/>該 Tier 中 freq_times 最低的字；<br/>差距過大時只看接近 freq_min 的字"]
-    Q6(["回傳 Question<br/>word_key、tier_plan、tier_actual"])
+    Q6(["回傳 Question<br/>record（完整 WordRecord）、tier_plan、tier_actual"])
     QN(["回傳 NO_WORD"])
     Q1 --> Q2 --> Q3 --> Q4
     Q4 -- 找到 --> Q5 --> Q6
@@ -170,7 +170,7 @@ flowchart TB
   S6 -. 下一題 .-> Q1
 ```
 
-虛線是介面的工作：顯示單字、判斷結果，再把 word_key、tier_plan、result 傳給 `settle()`。
+虛線是介面的工作：顯示單字、判斷結果，再把 record、tier_plan、result 傳給 `settle()`。`settle()` 用 record 比對目前的紀錄，不一致（例如出題後又跨過 24 小時被扣分）就拋錯，不會用過期的資料計分。
 
 ## 策略
 
@@ -216,6 +216,75 @@ app.switchSortStrategy('AVL_TREE'); // 使用者選擇後切換，立即生效
 - 切換時學習紀錄保留。新策略能接受目前的順序就沿用（AVL → B+ Tree 時同分的字維持原順序），否則重新排序
 - 排序策略是物件的設定，不寫進學習紀錄，`init()` 也不會重設。介面要記住使用者的選擇時自行保存
 - B_PLUS_TREE 的三個索引分別使用 word-index 的 `freqTimesTree`、`tierFreqTimesTree`、`tierScoreFreqTimesTree`，排序欄位與 AVL 相同
+
+## 查詢 search()
+
+`search(index, query)` 依指定索引的排序，回傳符合條件的 `word_key` 陣列，由左到右（由小到大）排列。沒有符合的字時回傳空陣列 `[]`。陣列只有 word_key；要看分數或次數，從 `getLearningState().words[word_key]` 取。
+
+### 每個索引能用的條件
+
+條件都是**範圍**形式，`min` 和 `max` 都**包含邊界**；省略就是不限制。
+
+| index | 排序 | 必填 | 範圍條件 | 共通 |
+| --- | --- | --- | --- | --- |
+| `freq_times` | freq_times | — | `minFreq`、`maxFreq` | `limit` |
+| `tier_freq_times` | tier → freq_times | `tier` | `minFreq`、`maxFreq` | `limit` |
+| `tier_score_freq_times` | tier → score → freq_times | `tier` | `minScore`、`maxScore` | `limit` |
+
+- **不設 `limit`**：回傳範圍內的**所有**字
+- **設了 `limit: N`**：從最左邊開始，只回傳前 N 筆；範圍內不足 N 筆就全部回傳；`limit: 0` 回傳 `[]`
+- 每個索引只能用自己的範圍條件：`tier_freq_times` 不能篩分數，`tier_score_freq_times` 不能篩次數
+- 認不得的條件目前會被**忽略**，不會報錯。例如寫成 `{ tier: 2, freq_times: 10 }`，`freq_times` 會被忽略，回傳 Tier 2 的全部字
+
+### 範例
+
+```js
+// Tier 2 的全部字，依 freq_times 由少到多
+app.search('tier_freq_times', { tier: 2 });
+
+// Tier 2 中 freq_times 剛好是 10 的所有字（min = max）
+app.search('tier_freq_times', { tier: 2, minFreq: 10, maxFreq: 10 });
+
+// 同上，只取最左邊一筆
+app.search('tier_freq_times', { tier: 2, minFreq: 10, maxFreq: 10, limit: 1 });
+
+// Tier 2 中分數 ≤ 30 的所有字，依 score → freq_times 排列
+app.search('tier_score_freq_times', { tier: 2, maxScore: 30 });
+
+// Tier 2 中分數在 20～30 之間的前 3 筆
+app.search('tier_score_freq_times', { tier: 2, minScore: 20, maxScore: 30, limit: 3 });
+
+// 全部字中複習次數 ≤ 5 的字（不分 Tier）
+app.search('freq_times', { maxFreq: 5 });
+```
+
+### 搜尋怎麼進行
+
+搜尋不會從頭掃到尾：先沿著樹往下找到範圍的**起點**，再往右一筆一筆取，超出範圍或取滿 `limit` 就停。
+
+```mermaid
+flowchart LR
+  A["組出起點<br/>例：tier 2、freq_times ≥ minFreq"] --> B["沿樹往下定位<br/>第一筆 ≥ 起點的紀錄"]
+  B --> C{"這筆還在範圍內？<br/>tier 相同、≤ max"}
+  C -- 是 --> D["放進結果"]
+  D --> E{"取滿 limit？"}
+  E -- 否 --> F["往右取下一筆"] --> C
+  E -- 是 --> G(["回傳結果"])
+  C -- 否 --> G
+```
+
+| 步驟 | AVL_TREE | B_PLUS_TREE |
+| --- | --- | --- |
+| 定位起點 | 從根節點往下，找到第一個符合「≥ 起點」的節點 | Root → Internal → Leaf，用分隔鍵走到相等鍵群最左側的葉節點，再找第一筆 ≥ 起點 |
+| 往右取下一筆 | 中序走訪（左 → 中 → 右） | 在葉節點內往右，到底就沿 `next` 走到下一個葉節點 |
+| 全部都比起點小 | 沒有起點，回傳 `[]` | `search` 會環繞回第一筆（`wrapped: true`），這裡視為沒有結果，回傳 `[]` |
+
+### 同分時誰在左邊
+
+範圍內排序欄位全部相同的字，左右順序由排序策略決定，所以 `limit: 1` 在兩種排序策略下可能取到不同的字：
+
+- **AVL_TREE**：再比 word_key，字元碼小的在左
+- **B_PLUS_TREE**：先加入（或先移入這個位置）的在左
 
 ## 學習紀錄
 

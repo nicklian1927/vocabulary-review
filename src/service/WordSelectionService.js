@@ -32,7 +32,7 @@ export class WordSelectionService {
     const word = this.picker.pick(tier_actual, this.strategies.antiSkew); // R-30～R-32
     return {
       kind: 'QUESTION',
-      word_key: word.word_key,
+      record: word, // 完整的 WordRecord（不可變），結算時原樣帶回
       tier_plan,
       tier_actual,
     };
@@ -40,7 +40,10 @@ export class WordSelectionService {
   settle(answer) {
     if (!isTierId(answer.tier_plan)) throw new Error(`tier_plan 不正確：${String(answer.tier_plan)}`);
     if (!ANSWER_RESULTS.includes(answer.result)) throw new Error(`result 不正確：${String(answer.result)}`);
-    this.tiers.applyAnswer(answer.word_key, answer.result); // R-40～R-42、R-33
+    if (!answer.record || typeof answer.record.word_key !== 'string') {
+      throw new Error('record 不正確：請傳入出題時拿到的 WordRecord');
+    }
+    this.tiers.applyAnswer(answer.record, answer.result); // R-40～R-42、R-33
     this.strategies.scheduler.onAnswered(answer.tier_plan); // R-12
   }
 }

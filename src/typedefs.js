@@ -94,12 +94,12 @@
 /**
  * @typedef {Object} Question
  * @property {'QUESTION'} kind
- * @property {string} word_key
+ * @property {Readonly<WordRecord>} record 完整的紀錄（不可變），結算時原樣帶回
  * @property {TierId} tier_plan 出題時計畫的 Tier，結算時帶回（R-12）
  * @property {TierId} tier_actual 遞補後實際取字的 Tier
  */
 /** @typedef {{ kind: 'NO_WORD' }} NoWord */
-/** @typedef {{ word_key: string, tier_plan: TierId, result: AnswerResult }} Answer */
+/** @typedef {{ record: WordRecord, tier_plan: TierId, result: AnswerResult }} Answer record = 出題時拿到的紀錄 */
 
 // ============================================================
 // 可抽換的介面：實作這些方法的物件即可替換預設實作

@@ -127,7 +127,11 @@ export class VocabularyReview {
   nextQuestion() {
     return this.runtime().selection.nextQuestion();
   }
-  /** 作答結果：result 為 CORRECT / NEUTRAL / WRONG，依策略重新計分、累計次數、調整 Tier 與排序、扣本輪配額 */
+  /**
+   * 作答結果：依策略重新計分、累計次數、調整 Tier 與排序、扣本輪配額。
+   * record 是出題時拿到的 WordRecord（舊資料）；與目前的紀錄不一致時拋錯，不會更新。
+   * @param {import('./typedefs.js').Answer} answer { record, tier_plan, result: CORRECT / NEUTRAL / WRONG }
+   */
   settle(answer) {
     this.runtime().selection.settle(answer);
   }

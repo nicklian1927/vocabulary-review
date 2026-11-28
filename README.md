@@ -48,8 +48,8 @@ tests/                          BDD 情境 1～27 與演算法單元測試
 const app = new VocabularyReview({ strategies: [forgettingCurve, newWordSprint, randomTier] });
 app.init();                        // 或 app.loadLearningState(saved)
 app.addWords(['ideal', 'zebra']);
-const q = app.nextQuestion();      // { kind: 'QUESTION', word_key, tier_plan, tier_actual }
-app.settle({ word_key: q.word_key, tier_plan: q.tier_plan, result: 'CORRECT' });
+const q = app.nextQuestion();      // { kind: 'QUESTION', record, tier_plan, tier_actual }
+app.settle({ record: q.record, tier_plan: q.tier_plan, result: 'CORRECT' });
 const saved = app.getLearningState();
 ```
 
@@ -66,7 +66,7 @@ const saved = app.getLearningState();
 | `switchSortStrategy(sortStrategyId)` | 切換排序策略，立即生效；學習紀錄保留，索引依新策略重建 | |
 | `addWords(wordKeys)` | 加入新字的紀錄，回傳實際新增的 word_key | R-03、R-04 |
 | `nextQuestion()` | 依策略取出下一個要複習的字，回傳 Question 或 `{ kind: 'NO_WORD' }` | 5.2 |
-| `settle({ word_key, tier_plan, result })` | 作答結果 CORRECT / NEUTRAL / WRONG：重新計分、累計次數、調整 Tier 與排序、扣本輪配額 | 5.3 |
+| `settle({ record, tier_plan, result })` | 作答結果 CORRECT / NEUTRAL / WRONG：重新計分、累計次數、調整 Tier 與排序、扣本輪配額。record 是出題時拿到的 WordRecord，與目前紀錄不一致時拋錯 | 5.3 |
 | `search(index, query)` | 依索引策略與條件查詢，回傳 word_key[] | R-64 |
 
 其他選項：`sortStrategyId`（預設 AVL_TREE）、`sortStrategies`（自訂排序策略清單）、`clock`、`random`、`processor`（R-72，收到學習紀錄、回傳學習紀錄）、`fallback`。

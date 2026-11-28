@@ -2,6 +2,7 @@
 // Tier Domain：新字載入、計分、跨 Tier 搬移（R-03、R-40～R-42、R-16）
 // 所有寫入都透過 WordDataAccess（R-65、R-66）
 // ============================================================
+import { isSameRecord } from '../data/WordDataAccess.js';
 export class TierDomain {
   data;
   frequency;
@@ -26,11 +27,17 @@ export class TierDomain {
   relocate(old, newTier, score = old.score) {
     return { ...old, tier: newTier, score, freq_times: this.frequency.entryFreq(newTier) };
   }
-  /** 5.3：結算作答 */
-  applyAnswer(wordKey, result) {
+  /**
+   * 5.3：結算作答
+   * @param {import('../typedefs.js').WordRecord} record 出題時拿到的紀錄（舊資料），用來比對目前的紀錄
+   */
+  applyAnswer(record, result) {
     const scoring = this.scoring();
-    const old = this.data.get(wordKey);
-    if (!old) throw new Error(`單字不存在：${wordKey}`);
+    const old = this.data.get(record.word_key);
+    if (!old) throw new Error(`單字不存在：${record.word_key}`);
+    if (!isSameRecord(old, record)) {
+      throw new Error(`舊資料已過期：${record.word_key}（這筆紀錄在出題後已經改變，請重新出題）`);
+    }
     const score = scoring.clamp(old.score + scoring.weight(old.tier, result)); // R-40、R-01
     const freq = old.freq_times + 1; // R-33
     this.frequency.onAnswered(old.tier, freq);
