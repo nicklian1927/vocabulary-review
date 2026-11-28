@@ -11,7 +11,7 @@ import {
   DEFAULT_SORT_STRATEGY_ID,
   REQUIRED_INDEX,
   validateSortStrategies,
-} from './data/sortStrategies.js';
+} from './sort-strategy/index.js';
 import { LocalWordDataAccess } from './data/WordDataAccess.js';
 import { DecaySweeper } from './domain/DecaySweeper.js';
 import { FrequencyDomain } from './domain/FrequencyDomain.js';

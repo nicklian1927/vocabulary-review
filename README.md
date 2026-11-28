@@ -29,22 +29,30 @@ src/
   domain/TierDomain.js          新字載入、計分、跨 Tier 搬移（R-03、R-40～R-42、R-16）
   domain/FrequencyDomain.js     freq_min / freq_max 維護（R-32～R-35）
   domain/DecaySweeper.js        每 24 小時全體收回（R-50～R-53、6.5）
-  data/sortStrategies.js        排序策略清單：AVL_TREE、B_PLUS_TREE
-  data/AvlIndexEngine.js        排序策略 AVL_TREE：AVL 索引＋仲介層 IndexMediator
-  data/BPlusTreeIndexEngine.js  排序策略 B_PLUS_TREE：以 word-index 提供三個索引
-  data/AvlTree.js               自平衡二元樹（3.6）
-  data/indexes.js               三個 AVL 索引與 IndexRegistry（3.4、6.4）
   data/WordDataAccess.js        資料調用層，索引交給排序策略維護（R-61～R-67、4.5）
-  word-index/                   詞彙索引：主資料＋三棵 B+ Tree（見 src/word-index/README.md）
-  b-plus-tree/                  通用 B+ Tree 套件，不認識任何物件型別
+  sort-strategy/                排序策略（VocabularyReview 可選擇的項目）
+    index.js                    清單：AVL_TREE、B_PLUS_TREE
+    AvlIndexEngine.js           AVL_TREE：AVL 單字索引＋仲介層 IndexMediator
+    BPlusTreeIndexEngine.js     B_PLUS_TREE：以 B+ Tree 單字索引提供三個索引
+  word-index/                   單字索引：依欄位排序單字、範圍查詢（入口 index.js）
+    avl/AvlWordIndex.js         三個 AVL 單字索引與 IndexRegistry（3.4、6.4）
+    b-plus-tree/                WordIndexBPlusSystem：主資料＋四棵 B+ Tree（見該資料夾的 README）
+  tree/                         資料結構：通用，不認識單字（入口 index.js）
+    avl/AvlTree.js              自平衡二元樹（3.6）
+    b-plus-tree/                B+ Tree（見該資料夾的 README）
   state/learningState.js        空白學習紀錄與欄位補齊
   util/time.js                  帶時區的 ISO 8601 時間
 public/                         範例靜態檔：單字來源、三個策略檔（由流程端讀取）
 tests/
   review/                       主程式測試（vitest）：BDD 情境、學習紀錄、排序策略、演算法單元測試
-  b-plus-tree/                  B+ Tree 套件隔離測試
-  word-index/                   word-index 測試（含 smoke.js 基本測試）
-  shared/runner.js              b-plus-tree 與 word-index 共用的測試執行器
+  tree/avl/                     AVL 樹測試（vitest）
+  tree/b-plus-tree/             B+ Tree 隔離測試
+  word-index/avl/               AVL 單字索引測試，規格書情境 24～27（vitest）
+  word-index/b-plus-tree/       B+ Tree 單字索引測試（含 smoke.js 基本測試）
+  shared/runner.js              B+ Tree 兩組測試共用的執行器
+
+src/ 下的 tree/ 與 word-index/ 以第二層資料夾區分策略（avl/、b-plus-tree/）；
+兩種策略共用的檔案放在該類型的 shared/（目前沒有），全專案共用的放在 src/ 第一層（例如 record.js）。
 ```
 
 ## 對外操作
@@ -82,8 +90,8 @@ const saved = app.getLearningState();
 
 | 排序策略 | 底層 | 同分時的順序 |
 | --- | --- | --- |
-| `AVL_TREE`（預設） | `data/indexes.js` 的 AVL 樹 | 依 freq_times、word_key，順序唯一 |
-| `B_PLUS_TREE` | `word-index/` + `b-plus-tree/` | 依加入（或移入）的先後；排序欄位沒變的更新留在原位 |
+| `AVL_TREE`（預設） | `word-index/avl/` + `tree/avl/` | 依 freq_times、word_key，順序唯一 |
+| `B_PLUS_TREE` | `word-index/b-plus-tree/` + `tree/b-plus-tree/` | 依加入（或移入）的先後；排序欄位沒變的更新留在原位 |
 
 兩者查詢到的字相同，只有同分的字順序可能不同，所以可能挑到不同的字。排序策略是物件的設定，不寫進學習紀錄，`init()` 也不會重設；介面要記住使用者的選擇時自行保存。切換時新策略能接受目前的順序就沿用（AVL → B+ Tree 時同分的字維持原順序），否則重新排序。
 

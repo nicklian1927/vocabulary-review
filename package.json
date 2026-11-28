@@ -6,11 +6,11 @@
   "description": "單字複習階層與權重機制（依規格書 v2 實作，純 JavaScript ES modules）",
   "main": "src/index.js",
   "scripts": {
-    "test": "npm run test:review && node tests/b-plus-tree/run.js --failed && node tests/word-index/run.js --failed",
+    "test": "npm run test:review && node tests/tree/b-plus-tree/run.js --failed && node tests/word-index/b-plus-tree/run.js --failed",
     "test:review": "TZ=Asia/Taipei vitest run",
-    "test:b-plus-tree": "node tests/b-plus-tree/run.js",
-    "test:word-index": "node tests/word-index/run.js",
-    "test:word-index:failed": "node tests/word-index/run.js --failed",
+    "test:b-plus-tree": "node tests/tree/b-plus-tree/run.js",
+    "test:word-index": "node tests/word-index/b-plus-tree/run.js",
+    "test:word-index:failed": "node tests/word-index/b-plus-tree/run.js --failed",
     "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\"",
     "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\""
   },

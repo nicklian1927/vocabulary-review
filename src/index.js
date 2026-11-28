@@ -1,13 +1,11 @@
 export * from './constants.js';
 export { VocabularyReview } from './VocabularyReview.js';
-export * from './data/AvlTree.js';
-export * from './data/indexes.js';
 export * from './data/WordDataAccess.js';
-export * from './data/AvlIndexEngine.js';
-export * from './data/BPlusTreeIndexEngine.js';
-export * from './data/sortStrategies.js';
-export * from './b-plus-tree/index.js';
-export { WordIndexBPlusSystem } from './word-index/index.js';
+export * from './tree/index.js';
+export * from './word-index/index.js';
+export * from './sort-strategy/index.js';
+export * from './sort-strategy/AvlIndexEngine.js';
+export * from './sort-strategy/BPlusTreeIndexEngine.js';
 export * from './domain/FrequencyDomain.js';
 export * from './domain/TierDomain.js';
 export * from './domain/DecaySweeper.js';

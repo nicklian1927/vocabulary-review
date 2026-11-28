@@ -99,8 +99,8 @@ flowchart TB
   end
 
   subgraph S5["排序策略（二選一）"]
-    AvlEngine["AVL_TREE · AvlIndexEngine<br/>indexes.js + AvlTree.js"]
-    BEngine["B_PLUS_TREE · BPlusTreeIndexEngine<br/>word-index/ + b-plus-tree/"]
+    AvlEngine["AVL_TREE · AvlIndexEngine<br/>word-index/avl/ + tree/avl/"]
+    BEngine["B_PLUS_TREE · BPlusTreeIndexEngine<br/>word-index/b-plus-tree/ + tree/b-plus-tree/"]
   end
 
   UI --> Facade --> S1 --> S2 --> S3 --> S4 --> S5
@@ -124,14 +124,17 @@ src/
   domain/TierDomain.js             新字載入、計分、跨 Tier 搬移
   domain/FrequencyDomain.js        freq_min / freq_max 維護
   domain/DecaySweeper.js           每 24 小時全體扣分
-  data/sortStrategies.js           排序策略清單：AVL_TREE、B_PLUS_TREE
-  data/AvlIndexEngine.js           排序策略 AVL_TREE：AVL 索引＋仲介層
-  data/BPlusTreeIndexEngine.js     排序策略 B_PLUS_TREE：以 word-index 提供三個索引
-  data/AvlTree.js                  自平衡二元樹
-  data/indexes.js                  三個 AVL 索引與 IndexRegistry
   data/WordDataAccess.js           資料調用層
-  word-index/                      詞彙索引：主資料＋三棵 B+ Tree
-  b-plus-tree/                     通用 B+ Tree 套件
+  sort-strategy/                   排序策略（VocabularyReview 可選擇的項目）
+    index.js                       清單：AVL_TREE、B_PLUS_TREE
+    AvlIndexEngine.js              AVL_TREE：AVL 單字索引＋仲介層
+    BPlusTreeIndexEngine.js        B_PLUS_TREE：以 B+ Tree 單字索引提供三個索引
+  word-index/                      單字索引：依欄位排序單字、範圍查詢
+    avl/AvlWordIndex.js            三個 AVL 單字索引與 IndexRegistry
+    b-plus-tree/                   WordIndexBPlusSystem：主資料＋四棵 B+ Tree
+  tree/                            資料結構：通用，不認識單字
+    avl/AvlTree.js                 自平衡二元樹
+    b-plus-tree/                   B+ Tree（BPlusTree、IndexNode、LeafNode）
   state/learningState.js           空白學習紀錄與欄位補齊
   util/time.js                     帶時區的 ISO 8601 時間
 ```
@@ -210,8 +213,8 @@ app.switchSortStrategy('AVL_TREE'); // 使用者選擇後切換，立即生效
 
 | 排序策略 | 底層 | 同分時的順序 |
 | --- | --- | --- |
-| `AVL_TREE`（預設） | `data/indexes.js` 的 AVL 樹 | 依 freq_times、word_key，順序唯一 |
-| `B_PLUS_TREE` | `word-index/` + `b-plus-tree/` | 依加入（或移入）的先後；排序欄位沒變的更新留在原位 |
+| `AVL_TREE`（預設） | `word-index/avl/` + `tree/avl/` | 依 freq_times、word_key，順序唯一 |
+| `B_PLUS_TREE` | `word-index/b-plus-tree/` + `tree/b-plus-tree/` | 依加入（或移入）的先後；排序欄位沒變的更新留在原位 |
 
 - 兩者查詢到的字相同，只有同分的字順序不同，所以可能挑到不同的字。例如 bread、apple 同在 Tier 2 且 freq_times 相同：AVL 挑 apple，B+ Tree 挑先加入的 bread
 - 切換時學習紀錄保留。新策略能接受目前的順序就沿用（AVL → B+ Tree 時同分的字維持原順序），否則重新排序
@@ -349,6 +352,7 @@ flowchart LR
 **測試**：`npm test` 會跑全部：vitest 68 個，加上 b-plus-tree 與 word-index 自己的測試。
 
 - `tests/review/scenarios.test.js`：規格書的 BDD 情境，以及學習紀錄與策略清單的情境
-- `tests/review/units.test.js`：AVL 樹、輪詢序列、遞補、策略檔驗證等演算法
+- `tests/review/units.test.js`：輪詢序列、遞補、策略檔驗證等演算法
+- `tests/tree/avl/`、`tests/word-index/avl/`：AVL 樹與 AVL 單字索引（規格書情境 24～27）
 - `tests/review/helpers.js`：假時鐘、固定亂數、`makeState()` 組合測試用的紀錄；情境 1～17 會在兩種排序策略下各跑一次
-- `tests/b-plus-tree/`、`tests/word-index/`：兩個模組原本的測試，`npm run test:b-plus-tree`、`npm run test:word-index` 可單獨執行；兩者共用 `tests/shared/runner.js`，word-index 的 `smoke.js` 也會一起執行
+- `tests/tree/b-plus-tree/`、`tests/word-index/b-plus-tree/`：B+ Tree 與 B+ Tree 單字索引的測試，`npm run test:b-plus-tree`、`npm run test:word-index` 可單獨執行；兩者共用 `tests/shared/runner.js`，word-index 的 `smoke.js` 也會一起執行
