@@ -39,9 +39,17 @@ export function loadStrategyConfigs() {
   const files = loadPublicFiles();
   return STRATEGIES.map((f) => files[f]);
 }
+/** 目前情境使用的排序策略（describe.each 內設定；未設定時用函式庫預設） */
+export const ctx = { sortStrategyId: undefined };
+export const SORT_STRATEGY_IDS = ['AVL_TREE', 'B_PLUS_TREE'];
 export function createHarness(opts = {}) {
   const clock = new FakeClock(new Date(opts.now ?? '2026-11-28T03:15:00+08:00'));
-  const app = new VocabularyReview({ strategies: loadStrategyConfigs(), clock, ...opts.options });
+  const app = new VocabularyReview({
+    strategies: loadStrategyConfigs(),
+    clock,
+    ...(ctx.sortStrategyId ? { sortStrategyId: ctx.sortStrategyId } : {}),
+    ...opts.options,
+  });
   return { app, clock, stored: () => app.getLearningState() };
 }
 export const w = (word_key, tier, freq_times, score) => ({

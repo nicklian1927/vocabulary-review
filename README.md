@@ -28,9 +28,14 @@ src/
   domain/TierDomain.js          新字載入、計分、跨 Tier 搬移（R-03、R-40～R-42、R-16）
   domain/FrequencyDomain.js     freq_min / freq_max 維護（R-32～R-35）
   domain/DecaySweeper.js        每 24 小時全體收回（R-50～R-53、6.5）
+  data/sortStrategies.js        排序策略清單：AVL_TREE、B_PLUS_TREE
+  data/AvlIndexEngine.js        排序策略 AVL_TREE：AVL 索引＋仲介層 IndexMediator
+  data/BPlusTreeIndexEngine.js  排序策略 B_PLUS_TREE：以 word-index 提供三個索引
   data/AvlTree.js               自平衡二元樹（3.6）
-  data/indexes.js               三個索引策略與 IndexRegistry（3.4、6.4）
-  data/WordDataAccess.js        資料調用層與仲介層 IndexMediator（R-61～R-67、4.5）
+  data/indexes.js               三個 AVL 索引與 IndexRegistry（3.4、6.4）
+  data/WordDataAccess.js        資料調用層，索引交給排序策略維護（R-61～R-67、4.5）
+  word-index/                   詞彙索引：主資料＋三棵 B+ Tree（見 src/word-index/README.md）
+  b-plus-tree/                  通用 B+ Tree 套件，不認識任何物件型別
   state/learningState.js        空白學習紀錄與欄位補齊
   util/time.js                  帶時區的 ISO 8601 時間
 public/                         範例靜態檔：單字來源、三個策略檔（由流程端讀取）
@@ -56,18 +61,35 @@ const saved = app.getLearningState();
 | `getLearningState()` | 目前的學習紀錄 JSON（副本） | |
 | `listStrategies()` | 可選的學習策略 `{ strategy_id, strategy_name, scheduler }[]`，不需要先 init | R-13 |
 | `requestStrategySwitch(strategyId)` | 切換策略（配額策略下一輪生效，涉及 RANDOM_TIER 立即生效） | R-13、R-14 |
+| `listSortStrategies()` | 可選的排序策略 `{ sort_strategy_id, sort_strategy_name, description }[]`，不需要先 init | |
+| `activeSortStrategyId` | 目前使用的排序策略 | |
+| `switchSortStrategy(sortStrategyId)` | 切換排序策略，立即生效；學習紀錄保留，索引依新策略重建 | |
 | `addWords(wordKeys)` | 加入新字的紀錄，回傳實際新增的 word_key | R-03、R-04 |
 | `nextQuestion()` | 依策略取出下一個要複習的字，回傳 Question 或 `{ kind: 'NO_WORD' }` | 5.2 |
 | `settle({ word_key, tier_plan, result })` | 作答結果 CORRECT / NEUTRAL / WRONG：重新計分、累計次數、調整 Tier 與排序、扣本輪配額 | 5.3 |
 | `search(index, query)` | 依索引策略與條件查詢，回傳 word_key[] | R-64 |
 
-其他選項：`clock`、`random`、`processor`（R-72，收到學習紀錄、回傳學習紀錄）、`createIndexRegistry`、`fallback`。
+其他選項：`sortStrategyId`（預設 AVL_TREE）、`sortStrategies`（自訂排序策略清單）、`clock`、`random`、`processor`（R-72，收到學習紀錄、回傳學習紀錄）、`fallback`。
+
+### 排序策略
+
+學習策略決定「從哪個 Tier 取字、怎麼計分」，排序策略決定「同一個 Tier 裡的字怎麼排」，兩者一起決定下一個字。
+
+| 排序策略 | 底層 | 同分時的順序 |
+| --- | --- | --- |
+| `AVL_TREE`（預設） | `data/indexes.js` 的 AVL 樹 | 依 freq_times、word_key，順序唯一 |
+| `B_PLUS_TREE` | `word-index/` + `b-plus-tree/` | 依加入（或移入）的先後；排序欄位沒變的更新留在原位 |
+
+兩者查詢到的字相同，只有同分的字順序可能不同，所以可能挑到不同的字。排序策略是物件的設定，不寫進學習紀錄，`init()` 也不會重設；介面要記住使用者的選擇時自行保存。切換時新策略能接受目前的順序就沿用（AVL → B+ Tree 時同分的字維持原順序），否則重新排序。
 
 ## 測試
 
 ```bash
 npm install
-npm test     # 38 個測試
+npm test                  # 全部：vitest 66 個＋b-plus-tree＋word-index
+npm run test:review       # 只跑 vitest（策略與學習紀錄）
+npm run test:b-plus-tree  # 只跑 B+ Tree 套件測試
+npm run test:word-index   # 只跑 word-index 測試
 ```
 
 ## 實作時補充的細節
@@ -79,6 +101,7 @@ npm test     # 38 個測試
 - **紀錄中的策略不存在時**：改用計分策略並重新開始一輪，不會載入失敗。
 - **分數區間有縫隙時**（例如 19.5 分），歸到下限不超過該分數的最高 Tier。
 - **`last_decay_sweep_at` 以執行環境的時區寫入**，例如 `2026-11-28T03:15:00+08:00`。
-- `tier_freq_times` 是必要索引（選字與遞補使用），自訂 `createIndexRegistry` 時必須包含。
+- `tier_freq_times` 是必要索引（選字與遞補使用），自訂排序策略時必須提供。
+- B_PLUS_TREE 的 `tier_score_freq_times` 使用 word-index 的 `tierScoreFreqTimesTree`（tier → score → freq_times），排序欄位與 AVL 相同。
 - 資料處理步驟（R-72）目前是不做任何事的預設實作，可用 `processor` 選項替換。
 # vocabulary-review

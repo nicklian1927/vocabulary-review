@@ -162,6 +162,31 @@
  */
 
 /**
+ * 排序策略的索引引擎（預設：AvlIndexEngine、BPlusTreeIndexEngine）
+ * 提供 freq_times、tier_freq_times、tier_score_freq_times 等邏輯索引，至少要有 tier_freq_times。
+ * @typedef {Object} IndexEngine
+ * @property {(name: IndexName) => boolean} has
+ * @property {() => IndexName[]} names
+ * @property {(name: IndexName, query: object) => string[]} search 依排序回傳 word_key
+ * @property {(record: WordRecord) => void} add
+ * @property {(oldRecord: WordRecord, newRecord: WordRecord) => void} update
+ * @property {(records: WordRecord[]) => void} rebuild
+ * @property {(records: WordRecord[], indexes: Indexes) => void} load 依保存的順序載入，不一致時重新排序
+ * @property {() => Indexes} snapshot
+ */
+
+/**
+ * 排序策略
+ * @typedef {Object} SortStrategy
+ * @property {string} sort_strategy_id
+ * @property {string} [sort_strategy_name]
+ * @property {string} [description]
+ * @property {() => IndexEngine} createEngine
+ */
+
+/** @typedef {{ sort_strategy_id: string, sort_strategy_name: string, description: string }} SortStrategyInfo */
+
+/**
  * 資料調用（預設：LocalWordDataAccess）
  * @typedef {Object} WordDataAccess
  * @property {(wordKey: string) => WordRecord | null} get

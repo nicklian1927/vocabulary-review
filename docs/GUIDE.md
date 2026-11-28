@@ -57,12 +57,15 @@ saveToSomewhere(app.getLearningState());
 | `listStrategies()` | 可選的學習策略 | `{ strategy_id, strategy_name, scheduler }[]` |
 | `activeStrategyId` | 目前使用中的策略（getter） | string |
 | `requestStrategySwitch(id)` | 切換策略；配額策略之間下一輪生效，涉及 RANDOM_TIER 時立即生效 | — |
+| `listSortStrategies()` | 可選的排序策略，不需要先 init | `{ sort_strategy_id, sort_strategy_name, description }[]` |
+| `activeSortStrategyId` | 目前使用的排序策略（getter） | string |
+| `switchSortStrategy(id)` | 切換排序策略，立即生效；學習紀錄保留，索引依新策略重建 | — |
 | `addWords(wordKeys)` | 加入新字的紀錄；已存在的字略過 | 實際新增的 word_key[] |
 | `nextQuestion()` | 依策略取出下一個要複習的字 | `{ kind: 'QUESTION', word_key, tier_plan, tier_actual }` 或 `{ kind: 'NO_WORD' }` |
 | `settle({ word_key, tier_plan, result })` | 作答結果 CORRECT / NEUTRAL / WRONG，依策略調整紀錄 | — |
 | `search(index, query)` | 依索引與條件查詢，給介面或除錯使用 | word_key[] |
 
-建立時的其他選項：`clock`、`random`、`processor`、`createIndexRegistry`、`fallback`，說明見「擴充點與測試」。
+建立時的其他選項：`sortStrategyId`、`sortStrategies`、`clock`、`random`、`processor`、`fallback`，說明見「排序策略」與「擴充點與測試」。
 
 ## 架構
 
@@ -91,16 +94,19 @@ flowchart TB
     Decay["DecaySweeper<br/>每 24 小時全體扣分"]
   end
 
-  subgraph S4["資料與索引（data/，所有寫入都經過這層）"]
-    DataAccess["WordDataAccess<br/>讀寫紀錄，經仲介層同步索引"]
-    Indexes["indexes.js<br/>三個排序索引"]
-    Avl["AvlTree.js<br/>自平衡二元樹"]
+  subgraph S4["資料（data/，所有寫入都經過這層）"]
+    DataAccess["WordDataAccess<br/>讀寫紀錄，索引交給排序策略"]
   end
 
-  UI --> Facade --> S1 --> S2 --> S3 --> S4
+  subgraph S5["排序策略（二選一）"]
+    AvlEngine["AVL_TREE · AvlIndexEngine<br/>indexes.js + AvlTree.js"]
+    BEngine["B_PLUS_TREE · BPlusTreeIndexEngine<br/>word-index/ + b-plus-tree/"]
+  end
+
+  UI --> Facade --> S1 --> S2 --> S3 --> S4 --> S5
 ```
 
-對單字紀錄的修改都透過 `WordDataAccess.updateWord(舊資料, 新資料)`，由仲介層同步三個索引的排序。紀錄不可變，每次修改都產生新的物件。所有檔案都在 `src/` 下，`src/index.js` 匯出全部模組。
+對單字紀錄的修改都透過 `WordDataAccess.updateWord(舊資料, 新資料)`，再由目前的排序策略同步三個索引的排序。紀錄不可變，每次修改都產生新的物件。所有檔案都在 `src/` 下，`src/index.js` 匯出全部模組。
 
 ```
 src/
@@ -117,9 +123,14 @@ src/
   domain/TierDomain.js             新字載入、計分、跨 Tier 搬移
   domain/FrequencyDomain.js        freq_min / freq_max 維護
   domain/DecaySweeper.js           每 24 小時全體扣分
+  data/sortStrategies.js           排序策略清單：AVL_TREE、B_PLUS_TREE
+  data/AvlIndexEngine.js           排序策略 AVL_TREE：AVL 索引＋仲介層
+  data/BPlusTreeIndexEngine.js     排序策略 B_PLUS_TREE：以 word-index 提供三個索引
   data/AvlTree.js                  自平衡二元樹
-  data/indexes.js                  三個索引與 IndexRegistry
-  data/WordDataAccess.js           資料調用層與仲介層
+  data/indexes.js                  三個 AVL 索引與 IndexRegistry
+  data/WordDataAccess.js           資料調用層
+  word-index/                      詞彙索引：主資料＋三棵 B+ Tree
+  b-plus-tree/                     通用 B+ Tree 套件
   state/learningState.js           空白學習紀錄與欄位補齊
   util/time.js                     帶時區的 ISO 8601 時間
 ```
@@ -149,7 +160,7 @@ flowchart TB
     S1["1. 重新計分<br/>score + 目前 Tier 的權重<br/>限制在 score_bounds 內"]
     S2["2. 累計次數<br/>freq_times + 1<br/>超過 freq_max 時調高 freq_max"]
     S3["3. 判斷 Tier<br/>新分數落在其他 Tier：搬過去，<br/>freq_times 設為新 Tier 的 freq_min − 1"]
-    S4["4. 寫入並重新排序<br/>updateWord 同步三個索引<br/>舊 Tier 變空時 freq_min / freq_max 歸零"]
+    S4["4. 寫入並重新排序<br/>updateWord 依排序策略同步三個索引<br/>舊 Tier 變空時 freq_min / freq_max 歸零"]
     S5["5. 扣配額<br/>扣 tier_plan 的本輪配額<br/>RANDOM_TIER 不扣"]
     S6(["紀錄已更新<br/>需要保存時呼叫 getLearningState()"])
     S1 --> S2 --> S3 --> S4 --> S5 --> S6
@@ -185,6 +196,26 @@ flowchart TB
 - 涉及 RANDOM_TIER：立即生效
 - 切到新的計分策略，且分數區間不同時：全部字依新區間重新判定 Tier
 - 紀錄裡的策略 id 不存在：改用計分策略，並重新開始一輪
+
+## 排序策略
+
+學習策略決定「從哪個 Tier 取字、怎麼計分」，排序策略決定「同一個 Tier 裡的字怎麼排」，兩者一起決定下一個字。建立物件時用 `sortStrategyId` 選擇，之後可以用 `switchSortStrategy()` 切換。
+
+```js
+const app = new VocabularyReview({ strategies, sortStrategyId: 'B_PLUS_TREE' });
+app.listSortStrategies();           // 給畫面列出選項
+app.switchSortStrategy('AVL_TREE'); // 使用者選擇後切換，立即生效
+```
+
+| 排序策略 | 底層 | 同分時的順序 |
+| --- | --- | --- |
+| `AVL_TREE`（預設） | `data/indexes.js` 的 AVL 樹 | 依 freq_times、word_key，順序唯一 |
+| `B_PLUS_TREE` | `word-index/` + `b-plus-tree/` | 依加入（或移入）的先後；排序欄位沒變的更新留在原位 |
+
+- 兩者查詢到的字相同，只有同分的字順序不同，所以可能挑到不同的字。例如 bread、apple 同在 Tier 2 且 freq_times 相同：AVL 挑 apple，B+ Tree 挑先加入的 bread
+- 切換時學習紀錄保留。新策略能接受目前的順序就沿用（AVL → B+ Tree 時同分的字維持原順序），否則重新排序
+- 排序策略是物件的設定，不寫進學習紀錄，`init()` 也不會重設。介面要記住使用者的選擇時自行保存
+- B_PLUS_TREE 的三個索引分別使用 word-index 的 `freqTimesTree`、`tierFreqTimesTree`、`tierScoreFreqTimesTree`，排序欄位與 AVL 相同
 
 ## 學習紀錄
 
@@ -239,13 +270,15 @@ flowchart TB
 | `clock` | 系統時間 | 時間扣分與測試用的假時鐘 |
 | `random` | Math.random | RANDOM_TIER 取 Tier |
 | `processor` | 不做任何事 | 載入紀錄時的資料處理（R-72）：收到 LearningState，回傳 LearningState |
-| `createIndexRegistry` | 三個索引 | 決定要維護哪些索引，必須包含 `tier_freq_times` |
+| `sortStrategyId` | AVL_TREE | 一開始使用的排序策略 |
+| `sortStrategies` | AVL_TREE、B_PLUS_TREE | 可選的排序策略；每個提供 `createEngine()` 回傳 IndexEngine，必須包含 `tier_freq_times` 索引 |
 | `fallback` | DescendingRestartFallback | 計畫的 Tier 沒有字時，怎麼遞補 |
 
 要新增一種排程方式，在 `StrategyRegistry.registerScheduler()` 註冊新的 scheduler，並實作 `nextTierPlan`、`onAnswered`、`isCycleEnd`、`startNewCycle`。只調整權重或配額的話，新增一個策略檔就好。
 
-**測試**：`npm test`，共 38 個。
+**測試**：`npm test` 會跑全部：vitest 66 個，加上 b-plus-tree 與 word-index 自己的測試。
 
 - `tests/scenarios.test.js`：規格書的 BDD 情境，以及學習紀錄與策略清單的情境
 - `tests/units.test.js`：AVL 樹、輪詢序列、遞補、策略檔驗證等演算法
-- `tests/helpers.js`：假時鐘、固定亂數、`makeState()` 組合測試用的紀錄
+- `tests/helpers.js`：假時鐘、固定亂數、`makeState()` 組合測試用的紀錄；情境 1～17 會在兩種排序策略下各跑一次
+- `tests/b-plus-tree/`、`tests/word-index/`：兩個模組原本的測試，`npm run test:b-plus-tree`、`npm run test:word-index` 可單獨執行

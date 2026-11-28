@@ -6,7 +6,12 @@
 //   - 學習紀錄只存在記憶體：init() 重設、loadLearningState() 放入、getLearningState() 取出
 // ============================================================
 import { mathRandom, systemClock } from './types.js';
-import { createDefaultIndexRegistry } from './data/indexes.js';
+import {
+  DEFAULT_SORT_STRATEGIES,
+  DEFAULT_SORT_STRATEGY_ID,
+  REQUIRED_INDEX,
+  validateSortStrategies,
+} from './data/sortStrategies.js';
 import { LocalWordDataAccess } from './data/WordDataAccess.js';
 import { DecaySweeper } from './domain/DecaySweeper.js';
 import { FrequencyDomain } from './domain/FrequencyDomain.js';
@@ -27,11 +32,13 @@ import {
 } from './strategy/StrategyManager.js';
 /**
  * 對外入口。對外操作：init、loadLearningState、getLearningState、listStrategies、
- * requestStrategySwitch、addWords、nextQuestion、settle、search。
+ * requestStrategySwitch、listSortStrategies、switchSortStrategy、addWords、nextQuestion、settle、search。
  */
 export class VocabularyReview {
   options;
   configs;
+  sortStrategies;
+  sortStrategyId;
   rt = null;
   clock;
   random;
@@ -41,12 +48,16 @@ export class VocabularyReview {
    * @param {import('./typedefs.js').Clock} [options.clock]
    * @param {import('./typedefs.js').RandomSource} [options.random] RANDOM_TIER 使用
    * @param {import('./typedefs.js').LearningStateProcessor} [options.processor] R-72 資料處理，預設不做任何事
-   * @param {() => import('./data/indexes.js').IndexRegistry} [options.createIndexRegistry] 決定「已設定的索引」（R-67），必須包含 tier_freq_times
+   * @param {string} [options.sortStrategyId] 排序策略，預設 AVL_TREE；可選的見 listSortStrategies()
+   * @param {import('./typedefs.js').SortStrategy[]} [options.sortStrategies] 可選的排序策略，預設 AVL_TREE、B_PLUS_TREE
    * @param {import('./typedefs.js').FallbackPolicy} [options.fallback] 預設 DescendingRestartFallback
    */
   constructor(options) {
     this.options = options ?? {};
     this.configs = validateStrategies(this.options.strategies);
+    this.sortStrategies = validateSortStrategies(this.options.sortStrategies ?? DEFAULT_SORT_STRATEGIES);
+    this.sortStrategyId = this.options.sortStrategyId ?? this.defaultSortStrategyId();
+    this.sortStrategy(this.sortStrategyId); // 不存在時拋錯
     this.clock = this.options.clock ?? systemClock;
     this.random = this.options.random ?? mathRandom;
   }
@@ -83,6 +94,30 @@ export class VocabularyReview {
   requestStrategySwitch(strategyId) {
     this.runtime().strategies.requestSwitch(strategyId);
   }
+  // ---------- 排序策略 ----------
+  /** 可選的排序策略（決定同一個 Tier 內的字怎麼排） @returns {import('./typedefs.js').SortStrategyInfo[]} */
+  listSortStrategies() {
+    return this.sortStrategies.map((s) => ({
+      sort_strategy_id: s.sort_strategy_id,
+      sort_strategy_name: s.sort_strategy_name ?? s.sort_strategy_id,
+      description: s.description ?? '',
+    }));
+  }
+  get activeSortStrategyId() {
+    return this.sortStrategyId;
+  }
+  /**
+   * 切換排序策略，立即生效。學習紀錄保留，索引依新的排序策略重建：
+   * 新策略接受目前的順序時沿用（例如同分的字維持原順序），否則重新排序。
+   */
+  switchSortStrategy(sortStrategyId) {
+    this.sortStrategy(sortStrategyId); // 不存在時拋錯
+    if (this.rt) {
+      const current = this.getLearningState();
+      this.rt = this.buildRuntime(current, { sortStrategyId, process: false });
+    }
+    this.sortStrategyId = sortStrategyId;
+  }
   // ---------- 單字與作答 ----------
   /** 加入新字的紀錄（只需要 word_key），回傳實際新增的 word_key（R-03、R-04） */
   addWords(wordKeys) {
@@ -108,13 +143,22 @@ export class VocabularyReview {
   defaultConfig() {
     return this.configs.find((c) => c.strategy_id === DEFAULT_SCORING_STRATEGY_ID);
   }
+  defaultSortStrategyId() {
+    const ids = this.sortStrategies.map((s) => s.sort_strategy_id);
+    return ids.includes(DEFAULT_SORT_STRATEGY_ID) ? DEFAULT_SORT_STRATEGY_ID : ids[0];
+  }
+  sortStrategy(id) {
+    const s = this.sortStrategies.find((x) => x.sort_strategy_id === id);
+    if (!s) throw new Error(`找不到排序策略：${id}`);
+    return s;
+  }
   /** 全部重新組裝；任何一步失敗都不會動到目前的 runtime */
-  buildRuntime(raw) {
-    const processor = this.options.processor ?? noopProcessor;
+  buildRuntime(raw, { sortStrategyId = this.sortStrategyId, process = true } = {}) {
+    const processor = process ? (this.options.processor ?? noopProcessor) : noopProcessor;
     const state = normalizeState(processor.process(normalizeState(raw))); // R-72
-    const registry = (this.options.createIndexRegistry ?? createDefaultIndexRegistry)();
-    if (!registry.has('tier_freq_times')) throw new Error('tier_freq_times 為必要索引（選字與遞補使用）');
-    const data = new LocalWordDataAccess(registry);
+    const engine = this.sortStrategy(sortStrategyId).createEngine();
+    if (!engine.has(REQUIRED_INDEX)) throw new Error(`${REQUIRED_INDEX} 為必要索引（選字與遞補使用）`);
+    const data = new LocalWordDataAccess(engine);
     data.load(state.words, state.indexes);
     const frequency = new FrequencyDomain(state, data);
     let strategies;
