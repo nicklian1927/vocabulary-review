@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>單字表複習表 Studio — 單字聚焦精簡版</title>
+  <link rel="stylesheet" href="./styles/vocab-studio.css" />
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>單字表複習表 Studio</h1>
+      <div class="toolbar">
+        <button id="toggleMetaPanelBtn" type="button">▾ 展開/收合統計</button>
+        <button id="reloadRecordBtn" type="button" title="移除瀏覽器中這個單字檔的紀錄，重新從 review 檔或初始樣板讀取">🔄 重新讀取紀錄</button>
+        <button id="downloadProgressBtn" class="primary" type="button">💾 下載學習紀錄 JSON</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="compact-bar">
+        <div class="file-pill-line">
+          <label for="vocabFileSelect" style="color: var(--muted);">單字檔：</label>
+          <select id="vocabFileSelect" class="vocab-select" aria-label="選擇單字檔案"></select>
+          <span>→</span>
+          <code id="reviewPathCode">./verb-1-100_packs_review.json</code>
+          <span id="reviewAutoStatus">（載入中）</span>
+          <span id="unsavedRecordBadge" class="unsaved-badge clean">無新紀錄</span>
+        </div>
+        <div class="strategy-line">
+          <label for="learningStrategySelect" style="color: var(--muted);">學習策略：</label>
+          <select id="learningStrategySelect" class="vocab-select" aria-label="選擇學習策略"></select>
+          <label for="sortStrategySelect" style="color: var(--muted);">排序策略：</label>
+          <select id="sortStrategySelect" class="vocab-select" aria-label="選擇排序策略"></select>
+          <span id="strategyNote" class="strategy-note"></span>
+        </div>
+        <div class="toolbar">
+          <button id="toggleHideDetailsBtn" type="button">🙈 預設隱藏搭配與短句：關</button>
+          <button id="toggleImmersionBtn" type="button">🙈 預設隱藏中文：關</button>
+          <button id="toggleLogViewBtn" type="button">📄 學習紀錄 JSON</button>
+        </div>
+      </div>
+
+      <div id="metaCollapsibleBody" class="collapsible-body collapsed">
+        <div id="statsStrip" class="stats-strip"></div>
+        <div id="statusToast" class="status-toast"></div>
+      </div>
+    </div>
+
+    <div id="stageArena" class="stage-arena"></div>
+
+    <div id="logPanel" class="panel" style="display: none;">
+      <div class="section-title">學習紀錄 JSON（瀏覽器中保存的內容）</div>
+      <div id="logPreview" class="log-preview"></div>
+    </div>
+  </div>
+  <script type="module" src="./js/vocab-app.js"></script>
+</body>
+</html>
