@@ -9,6 +9,8 @@
 - 保存學習紀錄：用 `getLearningState()` 取出，下次用 `loadLearningState(state)` 放回
 - 呼叫時機：例如切換學習資源時，先呼叫 `init()` 重設紀錄，再視需要載入新的紀錄
 
+完整的架構圖、流程圖與使用方式見 [docs/GUIDE.md](docs/GUIDE.md)。
+
 ## 目錄
 
 ```
