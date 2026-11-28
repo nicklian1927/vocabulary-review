@@ -1,0 +1,5 @@
+{
+  "strategy_id": "RANDOM_TIER",
+  "strategy_name": "隨機階層型",
+  "scheduler": "RANDOM_TIER"
+}

@@ -1,0 +1,39 @@
+{
+  "title": "範例單字集",
+  "description": "示範用的單字來源",
+  "words": {
+    "ideal": {
+      "word": "ideal",
+      "ipa": "[aɪˈdiəl]",
+      "parts_of_speech": [
+        { "pos": "adjective", "meaning_zh": "理想的，完美的" },
+        { "pos": "noun", "meaning_zh": "理想，完美" }
+      ],
+      "collocations": [],
+      "short_sentences": [
+        { "en": "The ideal candidate will have a passion for customer service.", "zh": "理想的人選必須對客戶服務滿懷熱忱。" }
+      ]
+    },
+    "apple": {
+      "word": "apple",
+      "ipa": "[ˈæpəl]",
+      "parts_of_speech": [{ "pos": "noun", "meaning_zh": "蘋果" }],
+      "collocations": [],
+      "short_sentences": [{ "en": "She eats an apple every day.", "zh": "她每天吃一顆蘋果。" }]
+    },
+    "banana": {
+      "word": "banana",
+      "ipa": "[bəˈnænə]",
+      "parts_of_speech": [{ "pos": "noun", "meaning_zh": "香蕉" }],
+      "collocations": [],
+      "short_sentences": [{ "en": "Monkeys love bananas.", "zh": "猴子喜歡香蕉。" }]
+    },
+    "cherry": {
+      "word": "cherry",
+      "ipa": "[ˈtʃɛri]",
+      "parts_of_speech": [{ "pos": "noun", "meaning_zh": "櫻桃" }],
+      "collocations": [],
+      "short_sentences": [{ "en": "The cherry trees are in bloom.", "zh": "櫻花樹正盛開。" }]
+    }
+  }
+}

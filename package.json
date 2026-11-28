@@ -1,0 +1,14 @@
+{
+  "name": "vocab-review",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "單字複習階層與權重機制（依規格書 v2 實作，純 JavaScript ES modules）",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "TZ=Asia/Taipei vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^2.1.0"
+  }
+}
