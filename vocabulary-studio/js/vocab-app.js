@@ -18,6 +18,8 @@ import {
   loadSiteSettings,
   loadStrategyConfigs,
   loadVocabulary,
+  loadVocabFileList,
+  loadVocabularyTitle,
 } from './vocab-loader.js';
 import {
   clearLearningRecord,
@@ -43,6 +45,7 @@ const state = {
   settings: null,
   strategyConfigs: [],
   availableVocabFiles: [],
+  vocabTitles: {}, // { [vocabPath]: title }，下拉選單顯示用
   vocabPath: '',
   reviewPath: '',
   recordKey: '',
@@ -164,7 +167,9 @@ async function openVocabFile(vocabPath) {
     if (!result) return;
     renderAll();
     const addedNote = result.added.length ? `，新加入 ${result.added.length} 個字` : '';
-    setStatus(`已載入 ${extractFileName(vocabPath)}；${state.recordStatusText}${addedNote}`);
+    state.vocabTitles[vocabPath] = state.vocabulary.title || extractFileName(vocabPath);
+    renderVocabFileSelect();
+    setStatus(`已載入「${state.vocabTitles[vocabPath]}」；${state.recordStatusText}${addedNote}`);
   } catch (err) {
     if (token !== loadToken) return;
     state.recordStatusText = '學習紀錄未載入';
@@ -360,7 +365,8 @@ function renderVocabFileSelect() {
   files.forEach((filePath) => {
     const opt = document.createElement('option');
     opt.value = filePath;
-    opt.textContent = filePath;
+    opt.textContent = state.vocabTitles[filePath] || extractFileName(filePath);
+    opt.title = filePath;
     if (filePath === state.vocabPath) opt.selected = true;
     els.vocabFileSelect.appendChild(opt);
   });
@@ -452,6 +458,7 @@ function renderCardArena() {
     word: record.word_key,
     ipa: '',
     word_class: [],
+    related_words: [],
     collocations: [],
     short_sentences: [],
     missing: true,
@@ -570,6 +577,30 @@ function renderCardArena() {
              </div>`
         }
       </div>
+
+      ${
+        currentWord.related_words.length
+          ? `<div class="section-block">
+        <div class="section-header-row">
+          <span class="section-title">相關單字 (${currentWord.related_words.length})</span>
+        </div>
+        <div class="item-list">${currentWord.related_words
+          .map(
+            (r) => `
+          <div class="item-card">
+            <div class="item-copy">
+              <div class="item-en">${renderClickableWordsHtml(r.word)}</div>
+              ${r.meaning_zh ? `<div class="item-zh ${zhHiddenClass}">${escapeHtml(r.meaning_zh)}</div>` : ''}
+            </div>
+            <div class="card-controls">
+              <button class="mini-play" type="button" data-speak="${escapeAttribute(r.word)}" data-rate="0.95">🔊</button>
+            </div>
+          </div>`,
+          )
+          .join('')}</div>
+      </div>`
+          : ''
+      }
 
       <div class="section-block">
         <div class="section-header-row">
@@ -843,7 +874,15 @@ async function start() {
   state.hideCollocationAndSentenceByDefault = defaults.hideCollocationAndSentence;
   state.hideChineseByDefault = defaults.hideChineseByDefault;
   state.showChinese = !state.hideChineseByDefault;
-  state.availableVocabFiles = state.settings.files;
+
+  try {
+    state.availableVocabFiles = await loadVocabFileList(state.settings);
+  } catch (err) {
+    state.recordStatusText = '找不到單字檔清單';
+    renderAll();
+    setStatus(err.message, true);
+    return;
+  }
 
   try {
     state.strategyConfigs = await loadStrategyConfigs(state.settings.strategies);
@@ -857,7 +896,18 @@ async function start() {
     return;
   }
 
+  // 下拉選單顯示單字檔的 title：背景讀取所有單字檔（已讀過的會重複使用，不會重新下載）
+  loadAllVocabTitles();
   await openVocabFile(state.availableVocabFiles[0]);
+}
+
+async function loadAllVocabTitles() {
+  await Promise.all(
+    state.availableVocabFiles.map(async (path) => {
+      state.vocabTitles[path] = await loadVocabularyTitle(path);
+      renderVocabFileSelect();
+    }),
+  );
 }
 
 syncMetaPanel();

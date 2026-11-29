@@ -1,13 +1,6 @@
 // ============================================================
 // 讀取網站設定、單字檔清單、單字檔與策略檔
 // ============================================================
-export const DEFAULT_VOCAB_PATH = './verb-1-100_packs.json';
-export const AVAILABLE_VOCAB_FILES = [
-  './verb-1-100_packs.json',
-  './verb-101-200_packs.json',
-  './noun-1-100_packs.json',
-  './adj-1-100_packs.json',
-];
 const DEFAULT_REVIEW_FOLDER = 'review';
 const DEFAULT_TEMPLATE_FILE = './template.json';
 const DEFAULT_STRATEGIES = [
@@ -39,7 +32,7 @@ export async function loadSiteConfig(configUrl = './config.json', timeoutMs = 30
 
 /** ./dir/verb.json → ./dir/review/verb_review.json */
 export function buildReviewFilePath(vocabPath, reviewFolder = DEFAULT_REVIEW_FOLDER) {
-  const clean = String(vocabPath || DEFAULT_VOCAB_PATH).trim();
+  const clean = String(vocabPath || '').trim();
   const queryIdx = clean.indexOf('?');
   const base = queryIdx >= 0 ? clean.slice(0, queryIdx) : clean;
   const reviewName = /\.json$/i.test(base) ? base.replace(/\.json$/i, '_review.json') : `${base}_review.json`;
@@ -58,31 +51,15 @@ export function extractFileName(filePath) {
   return parts[parts.length - 1] || 'review.json';
 }
 
-export function extractJsonFilenamesFromHtml(htmlText, excludeNames = []) {
-  const excluded = new Set(excludeNames.map((n) => n.toLowerCase()));
-  const doc = new DOMParser().parseFromString(htmlText, 'text/html');
-  const names = new Set();
-  doc.querySelectorAll('a[href]').forEach((a) => {
-    const href = a.getAttribute('href') || '';
-    const cleanHref = href.split('?')[0].split('#')[0];
-    if (!cleanHref.toLowerCase().endsWith('.json')) return;
-    const parts = cleanHref.split('/').filter(Boolean);
-    const filename = parts[parts.length - 1];
-    if (filename && !filename.startsWith('.') && !excluded.has(filename.toLowerCase())) {
-      names.add(decodeURIComponent(filename));
-    }
-  });
-  return Array.from(names);
-}
-
 // ---------- 單字檔 ----------
 
 const text = (v) => String(v ?? '').trim();
 
 /** 把一個單字項目整理成介面使用的格式 */
 function normalizeEntry(key, raw) {
-  const wordClass = Array.isArray(raw.word_class)
-    ? raw.word_class.map((c) => ({ pos: text(c.pos), meaning_zh: text(c.meaning_zh || c.zh) }))
+  const classes = Array.isArray(raw.class_type) ? raw.class_type : raw.word_class; // class_type 為目前格式
+  const wordClass = Array.isArray(classes)
+    ? classes.map((c) => ({ pos: text(c.pos), meaning_zh: text(c.meaning_zh || c.zh) }))
     : raw.pos || raw.meaning_zh || raw.zh
       ? [{ pos: text(raw.pos), meaning_zh: text(raw.meaning_zh || raw.zh) }] // 舊格式：單一詞性
       : [];
@@ -105,12 +82,21 @@ function normalizeEntry(key, raw) {
         : { en: text(s.en || s.sentence), zh: text(s.zh || s.meaning_zh) },
     )
     .filter((s) => s.en);
+  // related_words：可為字串，或 { word / phrase, meaning_zh / zh }
+  const related_words = (Array.isArray(raw.related_words) ? raw.related_words : [])
+    .map((r) =>
+      typeof r === 'string'
+        ? { word: text(r), meaning_zh: '' }
+        : { word: text(r.word || r.phrase || r.en), meaning_zh: text(r.meaning_zh || r.zh) },
+    )
+    .filter((r) => r.word);
   return {
     word_key: key,
     // 單字文字：words.<key>.word；未提供或為樣板字串 ${words.key} 時使用 key
     word: raw.word && !/^\$\{.*\}$/.test(text(raw.word)) ? text(raw.word) : key,
     ipa: text(raw.ipa || raw.phonetic),
     word_class: wordClass.filter((c) => c.pos || c.meaning_zh),
+    related_words,
     collocations,
     short_sentences,
   };
@@ -118,15 +104,16 @@ function normalizeEntry(key, raw) {
 
 /**
  * 解析單字檔，回傳 { title, description, words: { [word_key]: entry } }。
- * 主要格式：{ title, description, words: { ideal: {...}, annual: {...} } }，word_key = words 的 key。
- * 相容舊格式（packs、words 陣列、單字陣列）：攤平成同一份清單，word_key = 單字文字。
+ * 目前格式：{ title, description, words: { ideal: { word, ipa, class_type, related_words, collocations, short_sentences } } }
+ *   words 的 key 就是 word_key（學習紀錄用的 key）。
+ * 也接受：words 為陣列（每項的 word_key，沒有時用單字文字）；舊格式 packs、單字陣列。
  */
 export function parseVocabulary(json) {
   if (!json || typeof json !== 'object') throw new Error('單字檔的根節點必須是物件或陣列');
   const words = {};
   const addArray = (list) => {
     for (const raw of list) {
-      const key = text(raw?.word || raw?.term);
+      const key = text(raw?.word_key || raw?.word || raw?.term);
       if (key) words[key] = normalizeEntry(key, raw);
     }
   };
@@ -147,10 +134,29 @@ export function parseVocabulary(json) {
   return { title: text(json.title), description: text(json.description), words };
 }
 
-export async function loadVocabulary(vocabPath) {
-  const res = await fetchWithTimeout(vocabPath, 4000);
-  if (!res.ok) throw new Error(`讀取 ${vocabPath} 失敗（HTTP ${res.status}）`);
-  return parseVocabulary(await res.json());
+const vocabularyCache = new Map();
+
+/** 讀取並解析單字檔；同一個檔案只下載一次 */
+export function loadVocabulary(vocabPath) {
+  if (!vocabularyCache.has(vocabPath)) {
+    const pending = (async () => {
+      const res = await fetchWithTimeout(vocabPath, 8000);
+      if (!res.ok) throw new Error(`讀取 ${vocabPath} 失敗（HTTP ${res.status}）`);
+      return parseVocabulary(await res.json());
+    })();
+    vocabularyCache.set(vocabPath, pending);
+    pending.catch(() => vocabularyCache.delete(vocabPath)); // 失敗時下次重試
+  }
+  return vocabularyCache.get(vocabPath);
+}
+
+/** 下拉選單用的名稱：單字檔的 title；讀不到時用檔名 */
+export async function loadVocabularyTitle(vocabPath) {
+  try {
+    return (await loadVocabulary(vocabPath)).title || extractFileName(vocabPath);
+  } catch {
+    return extractFileName(vocabPath);
+  }
 }
 
 // ---------- 策略檔 ----------
@@ -199,9 +205,9 @@ function resolveFileUrl(baseUrl, entry) {
 const isVocabFile = (p) => p && p.toLowerCase().endsWith('.json') && !p.toLowerCase().endsWith('_review.json');
 
 /**
- * 讀取 config.json 與單字檔清單。
- * @returns {Promise<{ files: string[], defaults: object, reviewFolder: string, templatePath: string,
- *   strategies: Array<string|object>, sortStrategyId: string|undefined }>}
+ * 讀取 config.json。
+ * @returns {Promise<{ manifestUrl: string, baseUrl: string, defaults: object, reviewFolder: string,
+ *   templatePath: string, strategies: Array<string|object>, sortStrategyId: string|undefined }>}
  */
 export async function loadSiteSettings() {
   let cfg = {};
@@ -217,63 +223,55 @@ export async function loadSiteSettings() {
     hideChineseByDefault: defSource.hideChineseByDefault === true,
   };
 
-  const vocabCfg = cfg.vocab && typeof cfg.vocab === 'object' ? cfg.vocab : cfg;
+  const vocabCfg = cfg.vocab && typeof cfg.vocab === 'object' ? cfg.vocab : {};
   let baseUrl = './';
   if (typeof vocabCfg.baseUrl === 'string' && vocabCfg.baseUrl.trim()) {
     baseUrl = ensureTrailingSlash(vocabCfg.baseUrl.trim());
   } else if (typeof vocabCfg.folderName === 'string' && vocabCfg.folderName.trim()) {
     baseUrl = ensureTrailingSlash(`./${vocabCfg.folderName.trim().replace(/^\/+|\/+$/g, '')}`);
   }
-  const manifestFile =
-    typeof vocabCfg.manifestFile === 'string' && vocabCfg.manifestFile.trim()
-      ? vocabCfg.manifestFile.trim()
-      : 'manifest.json';
-
-  let files = Array.isArray(vocabCfg.files)
-    ? vocabCfg.files.map((f) => resolveFileUrl(baseUrl, f)).filter(isVocabFile)
-    : [];
-
-  if (files.length === 0 && manifestFile) {
-    try {
-      const manRes = await fetchWithTimeout(`${ensureTrailingSlash(baseUrl)}${manifestFile}`, 2500);
-      if (manRes.ok) {
-        const manData = await manRes.json();
-        const rawList = Array.isArray(manData)
-          ? manData
-          : Array.isArray(manData?.files)
-            ? manData.files
-            : Array.isArray(manData?.items)
-              ? manData.items
-              : [];
-        files = rawList.map((entry) => resolveFileUrl(baseUrl, entry)).filter(isVocabFile);
-      }
-    } catch {
-      // 忽略 manifest 讀取失敗
-    }
-  }
-
-  if (files.length === 0) {
-    const fallback = new Set(AVAILABLE_VOCAB_FILES.map((p) => resolveFileUrl(baseUrl, p)));
-    try {
-      const dirRes = await fetchWithTimeout(ensureTrailingSlash(baseUrl), 2000);
-      if (dirRes.ok) {
-        extractJsonFilenamesFromHtml(await dirRes.text(), [manifestFile, 'config.json'])
-          .filter((n) => !n.toLowerCase().endsWith('_review.json'))
-          .forEach((n) => fallback.add(`${ensureTrailingSlash(baseUrl)}${n}`));
-      }
-    } catch {
-      // 忽略目錄列表讀取失敗
-    }
-    files = Array.from(fallback);
-  }
+  const manifestFile = text(vocabCfg.manifestFile) || 'manifest.json';
 
   const recordCfg = cfg.learningRecord && typeof cfg.learningRecord === 'object' ? cfg.learningRecord : {};
   return {
-    files: Array.from(new Set(files)),
+    baseUrl,
+    manifestUrl: resolveFileUrl(baseUrl, manifestFile),
     defaults,
     reviewFolder: text(recordCfg.reviewFolder) || DEFAULT_REVIEW_FOLDER,
     templatePath: text(recordCfg.templateFile) || DEFAULT_TEMPLATE_FILE,
     strategies: Array.isArray(cfg.strategies) && cfg.strategies.length ? cfg.strategies : DEFAULT_STRATEGIES,
     sortStrategyId: typeof cfg.sortStrategyId === 'string' ? cfg.sortStrategyId : undefined,
   };
+}
+
+/**
+ * 從 manifest.json 取得單字檔清單（唯一來源）。
+ * 接受：["a.json", …]、{ "files": [...] } 或 { "items": [...] }；每項可為檔名、相對 / 絕對路徑，
+ * 或 { path | url | file | filename }。相對檔名以 manifest 所在的 baseUrl 為準。
+ * 讀不到或清單為空時拋錯。
+ */
+export async function loadVocabFileList({ baseUrl, manifestUrl }) {
+  let res;
+  try {
+    res = await fetchWithTimeout(manifestUrl, 4000);
+  } catch (err) {
+    throw new Error(`無法讀取單字檔清單 ${manifestUrl}（${err.message}）`);
+  }
+  if (!res.ok) throw new Error(`無法讀取單字檔清單 ${manifestUrl}（HTTP ${res.status}）`);
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    throw new Error(`單字檔清單 ${manifestUrl} 不是有效的 JSON`);
+  }
+  const rawList = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.files)
+      ? data.files
+      : Array.isArray(data?.items)
+        ? data.items
+        : [];
+  const files = Array.from(new Set(rawList.map((entry) => resolveFileUrl(baseUrl, entry)).filter(isVocabFile)));
+  if (files.length === 0) throw new Error(`單字檔清單 ${manifestUrl} 中沒有任何單字檔`);
+  return files;
 }
