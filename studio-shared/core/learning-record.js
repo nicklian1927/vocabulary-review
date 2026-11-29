@@ -1,7 +1,7 @@
 // ============================================================
 // 學習紀錄的保存與載入（介面端負責；函式庫只在記憶體處理學習紀錄）
 //
-// 每個單字檔一份紀錄，localStorage 的 key = 單字檔名（省略副檔名），切換單字檔時互不影響。
+// 每個內容檔（單字檔等）一份紀錄，localStorage 的 key = 檔名（省略副檔名），切換檔案時互不影響。
 // 載入順序：
 //   1. localStorage 有資料 → 使用它
 //   2. 沒有 → 讀取 learning_state/<檔名>_learning_state.json，存進 localStorage 後重新走一次 1
@@ -10,11 +10,11 @@
 // 保存與匯出的紀錄不含 indexes：載入時函式庫會依 words 重新排序
 // ============================================================
 import { looksLikeLearningState } from '../../src/index.js';
-import { fetchJson, extractFileName } from './vocab-loader.js';
+import { extractFileName, fetchJson } from './fetch.js';
 
-/** 單字檔路徑 → localStorage key（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100 */
-export function storageKeyFor(vocabPath) {
-  return extractFileName(vocabPath).replace(/\.json$/i, '');
+/** 內容檔路徑 → localStorage key（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100 */
+export function storageKeyFor(contentPath) {
+  return extractFileName(contentPath).replace(/\.json$/i, '');
 }
 
 /** 移除 indexes（不需要保存；舊紀錄裡有的也一併拿掉） */
@@ -81,24 +81,24 @@ export function clearAllLearningRecords() {
 
 /**
  * 依載入順序取得學習紀錄。
- * @returns {Promise<{ key: string, state: object, source: 'localStorage' | 'review' | 'template' }>}
+ * @returns {Promise<{ key: string, state: object, source: 'localStorage' | 'file' | 'template' }>}
  */
-export async function loadLearningRecord({ vocabPath, reviewPath, templatePath }) {
-  const key = storageKeyFor(vocabPath);
+export async function loadLearningRecord({ contentPath, recordPath, templatePath }) {
+  const key = storageKeyFor(contentPath);
   let source = 'localStorage';
-  // 最多三輪：localStorage → review 檔 → 樣板；每次存進 localStorage 後都回到第 1 步重新讀取
+  // 最多三輪：localStorage → 學習紀錄檔 → 樣板；每次存進 localStorage 後都回到第 1 步重新讀取
   for (let round = 0; round < 3; round++) {
     const stored = readStorage(key);
     if (stored) return { key, state: stored, source };
     if (source === 'localStorage') {
-      source = 'review';
-      const review = await fetchLearningState(reviewPath);
-      if (review) {
-        saveLearningRecord(key, review);
+      source = 'file';
+      const fromFile = await fetchLearningState(recordPath);
+      if (fromFile) {
+        saveLearningRecord(key, fromFile);
         continue;
       }
     }
-    if (source === 'review') {
+    if (source === 'file') {
       source = 'template';
       const template = await fetchLearningState(templatePath);
       if (template) {
@@ -109,6 +109,6 @@ export async function loadLearningRecord({ vocabPath, reviewPath, templatePath }
     break;
   }
   throw new Error(
-    `無法取得「${key}」的學習紀錄：localStorage 沒有資料，也讀不到 ${extractFileName(reviewPath)} 與 ${templatePath}`,
+    `無法取得「${key}」的學習紀錄：localStorage 沒有資料，也讀不到 ${extractFileName(recordPath)} 與 ${templatePath}`,
   );
 }

@@ -1,0 +1,130 @@
+/* 版面：頁首、面板、設定列、統計、題目區 */
+.container {
+  max-width: var(--page-max-width);
+  margin: 0 auto;
+  padding: 16px 16px 48px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.panel {
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.compact-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.file-pill-line,
+.strategy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.file-pill-line {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.field-label,
+.strategy-note {
+  color: var(--muted);
+}
+
+.strategy-note {
+  font-size: 0.9em;
+}
+
+.collapsible-body {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.collapsible-body.collapsed {
+  display: none;
+}
+
+.stats-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.status-toast {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--accent-text);
+  min-height: 18px;
+}
+
+.status-toast.error {
+  color: var(--bad-text);
+}
+
+.stage-arena {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 8px 0 14px;
+}
+
+.swipe-hint-row {
+  width: 100%;
+  max-width: var(--stage-max-width);
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 6px;
+  padding: 0 4px;
+}
+
+.action-bar {
+  width: 100%;
+  max-width: var(--stage-max-width);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .container {
+    padding: 12px 10px 44px;
+  }
+}

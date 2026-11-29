@@ -1,0 +1,132 @@
+/* 單字卡片內容（只有單字頁面使用） */
+.word-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.word-main {
+  font-size: var(--word-size);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.word-ipa {
+  color: var(--word-ipa);
+  font-size: 1rem;
+}
+
+.word-pos {
+  color: var(--word-pos);
+  font-style: italic;
+  font-size: 0.95rem;
+}
+
+.audio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+
+.chinese-box {
+  background: var(--chinese-box-bg);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  margin-bottom: 14px;
+}
+
+.chinese-hidden-placeholder {
+  color: var(--muted);
+  font-size: 0.86rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.meaning-zh {
+  font-size: 1.04rem;
+  font-weight: 600;
+  color: var(--meaning-zh);
+  margin-bottom: 4px;
+}
+
+.sub-zh {
+  font-size: 0.82rem;
+  color: var(--text-soft);
+}
+
+/* 聽力遮罩：隱藏搭配詞與短句 */
+.item-card.is-masked {
+  background: var(--masked-bg);
+  border-style: dashed;
+}
+
+.masked-field-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.masked-hint {
+  font-size: 0.82rem;
+  color: var(--muted);
+  user-select: none;
+}
+
+/* 刻意縮小且置於欄位內側邊緣的小型顯示按鈕，避免按右側播放聽力時誤觸 */
+.reveal-chip-btn {
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  border-radius: var(--radius-sm);
+  background: var(--reveal-chip-bg);
+  border: 1px solid var(--muted-border);
+  color: var(--muted);
+  margin-right: 12px;
+}
+
+.reveal-chip-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-text-strong);
+  background: var(--accent-soft);
+}
+
+@media (max-width: 600px) {
+  .item-card.sentence-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .item-card.sentence-card .item-en {
+    font-size: 1.02rem;
+    line-height: 1.75;
+    letter-spacing: 0.01em;
+  }
+
+  .item-card.sentence-card .card-controls {
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border-soft);
+  }
+
+  .item-card.sentence-card .rate-group {
+    width: 100%;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .item-card.sentence-card .mini-play {
+    padding: 6px 12px;
+    font-size: 0.82rem;
+  }
+}

@@ -1,0 +1,271 @@
+/* 共用元件：選單、徽章、統計、卡片外框、卡片內的清單項目、空狀態、JSON 預覽 */
+
+.studio-select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  max-width: 280px;
+}
+
+.studio-select:hover,
+.studio-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* ---------- 徽章 ---------- */
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid var(--muted-border);
+  background: var(--muted-soft);
+  color: var(--muted);
+}
+
+.pill-badge.tier {
+  letter-spacing: 0.03em;
+  background: var(--tier-badge-bg);
+  color: var(--tier-badge-text);
+  border-color: var(--tier-badge-border);
+}
+
+.pill-badge.cycle {
+  background: var(--cycle-badge-bg);
+  color: var(--cycle-badge-text);
+  border-color: var(--cycle-badge-border);
+}
+
+.pill-badge.muted,
+.pill-badge.unsaved.clean {
+  background: var(--muted-soft);
+  color: var(--muted);
+  border-color: var(--muted-border);
+  font-weight: 500;
+}
+
+.pill-badge.unsaved {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  border-color: var(--warn-border);
+}
+
+/* ---------- 統計 ---------- */
+.stat-mini {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.stat-mini strong {
+  color: var(--text);
+  margin-left: 4px;
+  font-size: 0.88rem;
+}
+
+/* ---------- 卡片外框（可滑動） ---------- */
+.flashcard {
+  width: 100%;
+  max-width: var(--stage-max-width);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 22px 24px;
+  box-shadow: var(--card-shadow);
+  touch-action: pan-y;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  position: relative;
+}
+
+.flashcard.dragging {
+  transition: none;
+}
+
+.flashcard.tilt-left {
+  border-color: var(--bad);
+  box-shadow: 0 14px 32px var(--bad-soft);
+}
+
+.flashcard.tilt-right {
+  border-color: var(--good);
+  box-shadow: 0 14px 32px var(--good-soft);
+}
+
+.card-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+/* ---------- 卡片內的區塊與清單項目（內容模組可直接使用） ---------- */
+.section-block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.section-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.section-title {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.detail-body.collapsed {
+  display: none;
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-card {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.item-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.item-en {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  line-height: 1.65;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.item-zh {
+  font-size: 0.84rem;
+  color: var(--muted);
+  margin-top: 4px;
+  line-height: 1.5;
+}
+
+.item-zh.hidden {
+  display: none;
+}
+
+.card-controls {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.rate-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mini-play {
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.mini-play.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text-strong);
+  font-weight: 700;
+}
+
+/* 點擊發音的文字 */
+.speak-word {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 0 2px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.speak-word:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.speak-word.is-speaking-word {
+  background: var(--accent-strong-bg);
+  color: var(--accent-text-strong);
+}
+
+/* ---------- 空狀態、JSON 預覽 ---------- */
+.empty-state {
+  width: 100%;
+  max-width: var(--stage-max-width);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px 20px;
+  text-align: center;
+}
+
+.empty-state h2 {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.empty-state p {
+  color: var(--muted);
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.log-preview {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre;
+  color: var(--text-soft);
+}
+
+@media (max-width: 600px) {
+  .flashcard {
+    padding: 16px 14px;
+    border-radius: 16px;
+  }
+}

@@ -3,59 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>單字表複習表 Studio — 單字聚焦精簡版</title>
-  <link rel="stylesheet" href="./styles/vocab-studio.css" />
+  <title>單字表複習表 Studio</title>
+  <!-- 共用框架樣式 → 單字頁面的主題 → 單字卡片內容 -->
+  <link rel="stylesheet" href="../studio-shared/styles/studio.css" />
+  <link rel="stylesheet" href="./styles/theme.css" />
+  <link rel="stylesheet" href="./styles/vocabulary-card.css" />
 </head>
-<body>
-  <div class="container">
-    <div class="header">
-      <h1>單字表複習表 Studio</h1>
-      <div class="toolbar">
-        <button id="toggleMetaPanelBtn" type="button">▾ 展開/收合統計</button>
-        <button id="reloadRecordBtn" type="button" title="移除瀏覽器中這個單字檔的紀錄，重新從 learning_state 檔或初始樣板讀取">🔄 重新讀取紀錄</button>
-        <button id="preloadOfflineBtn" type="button" title="把所有單字檔與學習紀錄檔讀進瀏覽器 localStorage，之後沒有網路也能使用">📥 預載全部（離線用）</button>
-        <button id="clearAllRecordsBtn" type="button" title="清空瀏覽器 localStorage 中所有單字檔的學習紀錄與離線快取">🗑 清除全部紀錄</button>
-        <button id="downloadProgressBtn" class="primary" type="button">💾 下載學習紀錄 JSON</button>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="compact-bar">
-        <div class="file-pill-line">
-          <label for="vocabFileSelect" style="color: var(--muted);">單字檔：</label>
-          <select id="vocabFileSelect" class="vocab-select" aria-label="選擇單字檔案"></select>
-          <span>→</span>
-          <code id="reviewPathCode">./verb-1-100_packs_learning_state.json</code>
-          <span id="reviewAutoStatus">（載入中）</span>
-          <span id="unsavedRecordBadge" class="unsaved-badge clean">無新紀錄</span>
-        </div>
-        <div class="strategy-line">
-          <label for="learningStrategySelect" style="color: var(--muted);">學習策略：</label>
-          <select id="learningStrategySelect" class="vocab-select" aria-label="選擇學習策略"></select>
-          <label for="sortStrategySelect" style="color: var(--muted);">排序策略：</label>
-          <select id="sortStrategySelect" class="vocab-select" aria-label="選擇排序策略"></select>
-          <span id="strategyNote" class="strategy-note"></span>
-        </div>
-        <div class="toolbar">
-          <button id="toggleHideDetailsBtn" type="button">🙈 預設隱藏搭配與短句：關</button>
-          <button id="toggleImmersionBtn" type="button">🙈 預設隱藏中文：關</button>
-          <button id="toggleLogViewBtn" type="button">📄 學習紀錄 JSON</button>
-        </div>
-      </div>
-
-      <div id="metaCollapsibleBody" class="collapsible-body collapsed">
-        <div id="statsStrip" class="stats-strip"></div>
-        <div id="statusToast" class="status-toast"></div>
-      </div>
-    </div>
-
-    <div id="stageArena" class="stage-arena"></div>
-
-    <div id="logPanel" class="panel" style="display: none;">
-      <div class="section-title">學習紀錄 JSON（瀏覽器中保存的內容）</div>
-      <div id="logPreview" class="log-preview"></div>
-    </div>
-  </div>
-  <script type="module" src="./js/vocab-app.js"></script>
+<body data-theme="vocabulary">
+  <div id="app"></div>
+  <script type="module" src="./main.js"></script>
 </body>
 </html>

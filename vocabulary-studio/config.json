@@ -1,5 +1,5 @@
 {
-  "vocab": {
+  "content": {
     "baseUrl": "https://raw.githubusercontent.com/nicklian1927/vocabulary-studio/refs/heads/resource-2/new_format/",
     "folderName": "new_format",
     "manifestFile": "manifest.json"
@@ -10,7 +10,7 @@
     "dueFirst": true
   },
   "learningRecord": {
-    "reviewFolder": "learning_state",
+    "folder": "learning_state",
     "templateFile": "./template.json"
   },
   "strategies": [

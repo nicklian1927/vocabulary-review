@@ -1,10 +1,20 @@
 # vocabulary_studio
 
-單字複習介面。出題、計分、Tier 由專案的學習策略函式庫（`../src`）負責，介面負責單字內容、操作與學習紀錄的保存。
+單字複習介面。出題、計分、Tier 由專案的學習策略函式庫（`../src`）負責；版面、學習紀錄、策略、離線等共用流程由 [`../studio-shared`](../studio-shared/README.md) 負責；這個資料夾只放單字專屬的部分：
+
+```
+vocabulary-studio/
+  index.html                 掛載點：共用樣式 + 單字主題 + 單字卡片樣式
+  main.js                    createStudio({ content: vocabularyContent })
+  content/vocabulary.js      單字內容模組：解析單字檔、卡片內容、預設隱藏中文 / 搭配與短句、Space / R 按鍵
+  styles/theme.css           單字頁面的主題（[data-theme="vocabulary"] 覆寫共用 token）
+  styles/vocabulary-card.css 單字卡片內容的樣式
+  config.json / template.json / FORGETTING_CURVE.json / NEW_WORD_SPRINT.json / RANDOM_TIER.json
+```
 
 ## 開啟方式（開發）
 
-介面以相對路徑載入函式庫（`../../src/index.js`），所以要從**專案根目錄**啟動 HTTP 伺服器：
+介面以相對路徑載入函式庫（`../src`）與共用框架（`../studio-shared`），所以要從**專案根目錄**啟動 HTTP 伺服器：
 
 ```bash
 cd vocab-review-js
@@ -16,7 +26,7 @@ python3 -m http.server 8000
 
 | 流程 | 做法 |
 | --- | --- |
-| 載入單字資料 | 讀取 `vocab.baseUrl` 下的 `manifest.json` 取得單字檔清單，再讀取單字檔；格式見下方 |
+| 載入單字資料 | 讀取 `content.baseUrl` 下的 `manifest.json` 取得單字檔清單，再讀取單字檔；格式見下方 |
 | 載入學習紀錄 | 依序：localStorage → `learning_state/<檔名>_learning_state.json` → `template.json`；後兩者讀到後先存進 localStorage 再重新讀取；全部失敗時顯示錯誤 |
 | 取得題目 | `nextQuestion()`，用 `record.word_key` 到單字檔的 `words.<key>` 取得內容 |
 | 作答 | 滑右 = 答對；看過中文再滑右 = 持平；滑左 = 答錯；「換一題」= 持平 |
@@ -31,7 +41,7 @@ localStorage 的 key 是單字檔名（省略副檔名），例如 `verb-1-100_p
 
 ## 單字檔格式
 
-來源：`config.json` 的 `vocab.baseUrl`（目前為 GitHub `resource-2` 分支的 `new_format/`）。
+來源：`config.json` 的 `content.baseUrl`（目前為 GitHub `resource-2` 分支的 `new_format/`）。
 
 單字檔清單只從同一個位置的 `manifest.json` 取得，讀不到或清單為空時畫面會顯示錯誤：
 
@@ -82,11 +92,9 @@ localStorage 的 key 是單字檔名（省略副檔名），例如 `verb-1-100_p
 
 ## 設定（`config.json`）
 
+欄位說明見 [`studio-shared/README.md`](../studio-shared/README.md#configjson每個頁面一份)。單字頁面使用的 `defaults`：
+
 | 欄位 | 用途 |
 | --- | --- |
-| `vocab` | 單字檔來源：`baseUrl`、`manifestFile`（預設 `manifest.json`） |
-| `defaults` | 預設隱藏搭配與短句、預設隱藏中文 |
-| `learningRecord.reviewFolder` | 學習紀錄檔所在的資料夾名稱（相對於單字檔），預設 `learning_state` |
-| `learningRecord.templateFile` | 初始學習紀錄樣板，預設 `./template.json` |
-| `strategies` | 學習策略：檔案路徑或直接寫設定物件 |
-| `sortStrategyId` | 預設排序策略（`AVL_TREE` 或 `B_PLUS_TREE`） |
+| `hideCollocationAndSentence` | 預設隱藏搭配詞與短句（聽力遮罩模式） |
+| `hideChineseByDefault` | 預設隱藏中文 |
