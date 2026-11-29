@@ -14,14 +14,15 @@ const DEFAULT_STRATEGIES = [
 
 const text = (v) => String(v ?? '').trim();
 
-/** ./dir/verb.json → ./dir/learning_state/verb_learning_state.json */
-export function buildRecordFilePath(contentPath, recordFolder = DEFAULT_RECORD_FOLDER) {
+/**
+ * ./dir/verb.json → ./dir/learning_state/verb_learning_state.json
+ * 有分區（section）時：./dir/toeic-1.json + part1 → ./dir/learning_state/toeic-1__part1_learning_state.json
+ */
+export function buildRecordFilePath(contentPath, recordFolder = DEFAULT_RECORD_FOLDER, section = '') {
   const clean = String(contentPath || '').trim();
   const queryIdx = clean.indexOf('?');
-  const base = queryIdx >= 0 ? clean.slice(0, queryIdx) : clean;
-  const recordName = /\.json$/i.test(base)
-    ? base.replace(/\.json$/i, '_learning_state.json')
-    : `${base}_learning_state.json`;
+  const base = (queryIdx >= 0 ? clean.slice(0, queryIdx) : clean).replace(/\.json$/i, '');
+  const recordName = `${base}${section ? `__${section}` : ''}_learning_state.json`;
   const lastSlash = recordName.lastIndexOf('/');
   if (lastSlash >= 0) {
     return `${recordName.slice(0, lastSlash)}/${recordFolder}/${recordName.slice(lastSlash + 1)}`;

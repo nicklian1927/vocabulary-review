@@ -37,10 +37,10 @@ export class ReviewSession {
 
   // ---------- 學習紀錄 ----------
 
-  /** 切換到另一個內容檔：清空記憶體中的紀錄 */
-  reset(contentPath) {
+  /** 切換到另一個內容檔（或分區）：清空記憶體中的紀錄 */
+  reset(contentPath, section = '') {
     this.app.init();
-    this.recordKey = storageKeyFor(contentPath);
+    this.recordKey = storageKeyFor(contentPath, section);
     this.ready = false;
     this.question = null;
     this.newEventCount = 0;
@@ -51,11 +51,11 @@ export class ReviewSession {
    * isCurrent() 回傳 false 代表期間又切換了檔案，這次結果作廢（回傳 null）。
    * @returns {Promise<{ source: 'localStorage'|'file'|'template', added: string[] } | null>}
    */
-  async load({ contentPath, recordPath, templatePath, itemKeys, isCurrent = () => true }) {
+  async load({ contentPath, recordPath, templatePath, itemKeys, section = '', isCurrent = () => true }) {
     this.app.init(); // 先清空記憶體中的紀錄，避免沿用到上一個檔案
     this.ready = false;
     this.question = null;
-    const { key, state, source } = await loadLearningRecord({ contentPath, recordPath, templatePath });
+    const { key, state, source } = await loadLearningRecord({ contentPath, recordPath, templatePath, section });
     if (!isCurrent()) return null;
     this.app.loadLearningState(state);
     this.recordKey = key;

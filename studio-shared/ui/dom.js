@@ -19,3 +19,16 @@ export function onTapInsideCard(el, handler) {
     handler(e);
   });
 }
+
+/** 英文句子 → 每個單字可點擊發音的 HTML（.speak-word[data-word]） */
+export function clickableWordsHtml(sentence) {
+  return String(sentence || '')
+    .split(/(\s+|[.,!?;:"“”()[\]—–]+)/)
+    .map((tok) => {
+      if (!tok) return '';
+      const spoken = tok.replace(/^[^A-Za-z0-9']+|[^A-Za-z0-9']+$/g, '').trim();
+      if (!spoken || !/[A-Za-z0-9]/.test(spoken)) return escapeHtml(tok);
+      return `<span class="speak-word" data-word="${escapeAttribute(spoken)}">${escapeHtml(tok)}</span>`;
+    })
+    .join('');
+}

@@ -5,6 +5,8 @@
 //   設定列：    內容檔選單、學習紀錄來源、學習策略、排序策略、內容模組的開關、學習紀錄 JSON
 //   統計面板：  每個 Tier 的數量、狀態訊息
 //   題目區：    卡片外框（Tier、本輪進度）、滑動、作答按鈕、鍵盤
+//               （內容模組設定 customActions 時，作答按鈕與滑動由內容模組自己處理，透過 ctx.answer() 交回結果）
+//   分區：      內容模組的 parse() 回傳 sections 時（例如多益的 Part 1～4），顯示分區選單，每個分區各自一份學習紀錄
 //
 // 學習內容（單字、文法…）由「內容模組」提供：解析內容檔、卡片內容、內容專屬的開關與按鍵。
 // 內容模組的介面見 studio-shared/README.md。
@@ -24,7 +26,7 @@ import {
 } from '../core/site-config.js';
 import { escapeHtml, onTapInsideCard } from './dom.js';
 import { attachSwipe } from './swipe.js';
-import { speakText } from './tts.js';
+import { speakText, stopSpeaking } from './tts.js';
 
 const RESULT_LABELS = { CORRECT: '答對', NEUTRAL: '持平', WRONG: '答錯' };
 const SOURCE_LABELS = {
@@ -42,6 +44,7 @@ function shellHtml(content, labels) {
       <div class="toolbar">
         <button data-el="toggleMetaPanelBtn" type="button">▾ 展開/收合統計</button>
         <button data-el="reloadRecordBtn" type="button" title="移除瀏覽器中這個${file}的紀錄，重新從 learning_state 檔或初始樣板讀取">🔄 重新讀取紀錄</button>
+        <button data-el="cacheCurrentBtn" type="button" title="把目前這個${file}與它的學習紀錄檔存進瀏覽器 localStorage，之後沒有網路也能使用">💾 離線保存本檔</button>
         <button data-el="preloadOfflineBtn" type="button" title="把所有${file}與學習紀錄檔讀進瀏覽器 localStorage，之後沒有網路也能使用">📥 預載全部（離線用）</button>
         <button data-el="clearAllRecordsBtn" type="button" title="只清除「${escapeHtml(topic)}」主題在 localStorage 的學習紀錄與離線快取（studio:${escapeHtml(content.id)}:*），其他學習主題不受影響">🗑 清除全部${escapeHtml(topic)}紀錄</button>
         <button data-el="downloadRecordBtn" class="primary" type="button">💾 下載學習紀錄 JSON</button>
@@ -53,6 +56,8 @@ function shellHtml(content, labels) {
         <div class="file-pill-line">
           <label for="studioFileSelect" class="field-label">${escapeHtml(file)}：</label>
           <select id="studioFileSelect" data-el="fileSelect" class="studio-select" aria-label="選擇${escapeHtml(file)}"></select>
+          <label for="studioSectionSelect" data-el="sectionLabel" class="field-label" hidden>練習：</label>
+          <select id="studioSectionSelect" data-el="sectionSelect" class="studio-select" aria-label="選擇練習分區" hidden></select>
           <span>→</span>
           <code data-el="recordPathCode"></code>
           <span data-el="recordStatus">（載入中）</span>
@@ -114,6 +119,8 @@ export async function createStudio({ content, root = document.body, configUrl = 
     files: [],
     titles: {}, // { [path]: title }，下拉選單顯示用
     path: '',
+    section: '', // 目前的分區 id（內容沒有分區時為空字串）
+    preferredSection: '', // 使用者選過的分區：切換檔案時沿用
     recordPath: '',
     recordStatusText: '尚未載入',
     data: null, // content.parse() 的結果：{ title, description, items }
@@ -132,7 +139,12 @@ export async function createStudio({ content, root = document.body, configUrl = 
     }
   }
 
-  const speak = (text, rate = 1.0) => speakText(text, rate, setStatus, content.speechLang);
+  const speak = (text, rate = 1.0, { onEnd } = {}) =>
+    speakText(text, rate, setStatus, content.speechLang, { onEnd });
+  const sections = () => (Array.isArray(state.data?.sections) ? state.data.sections : []);
+  /** 目前分區要練習的項目（沒有分區時為全部） */
+  const currentItemKeys = () =>
+    sections().find((s) => s.id === state.section)?.itemKeys ?? Object.keys(state.data.items);
   const ready = () => !!session?.ready;
   const currentEntry = () => {
     const q = session?.question;
@@ -150,7 +162,8 @@ export async function createStudio({ content, root = document.body, configUrl = 
       contentPath: state.path,
       recordPath: state.recordPath,
       templatePath: state.settings.templatePath,
-      itemKeys: Object.keys(state.data.items),
+      itemKeys: currentItemKeys(),
+      section: state.section,
       isCurrent: () => token === loadToken,
     });
     if (!result) return null;
@@ -159,14 +172,21 @@ export async function createStudio({ content, root = document.body, configUrl = 
     return result;
   }
 
+  /** 設定目前的分區並清空記憶體中的紀錄（還沒載入） */
+  function useSection(section) {
+    state.section = section;
+    state.recordPath = buildRecordFilePath(state.path, state.settings.recordFolder, section);
+    state.recordStatusText = '載入中';
+    session.reset(state.path, section);
+  }
+
   /** 載入內容檔與它的學習紀錄（啟動、切換檔案時使用） */
   async function openFile(path) {
     const token = ++loadToken;
+    stopSpeaking();
     state.path = path;
-    state.recordPath = buildRecordFilePath(path, state.settings.recordFolder);
-    state.recordStatusText = '載入中';
     state.data = null;
-    session.reset(path);
+    useSection('');
     renderAll();
 
     try {
@@ -179,14 +199,22 @@ export async function createStudio({ content, root = document.body, configUrl = 
       return;
     }
     if (token !== loadToken) return;
+    // 有分區時：沿用目前選的分區（新檔案也有的話），否則用第一個
+    const ids = sections().map((s) => s.id);
+    useSection(ids.includes(state.preferredSection) ? state.preferredSection : (ids[0] ?? ''));
+    state.titles[path] = state.data.title || extractFileName(path);
+    await openRecord(token);
+  }
 
+  /** 載入目前檔案 + 分區的學習紀錄並出題 */
+  async function openRecord(token) {
     try {
       const result = await loadRecord(token);
       if (!result) return;
-      state.titles[path] = state.data.title || extractFileName(path);
       renderAll();
       const addedNote = result.added.length ? `，新加入 ${result.added.length} 個${labels.item}` : '';
-      setStatus(`已載入「${state.titles[path]}」；${state.recordStatusText}${addedNote}`);
+      const sectionNote = state.section ? `・${sections().find((s) => s.id === state.section)?.label ?? state.section}` : '';
+      setStatus(`已載入「${state.titles[state.path]}${sectionNote}」；${state.recordStatusText}${addedNote}`);
     } catch (err) {
       if (token !== loadToken) return;
       state.recordStatusText = '學習紀錄未載入';
@@ -244,32 +272,39 @@ export async function createStudio({ content, root = document.body, configUrl = 
     );
   }
 
-  /** 預載全部（離線用）：所有內容檔與學習紀錄檔存進 localStorage */
-  async function preloadOffline() {
+  /**
+   * 離線保存：所有內容檔（或 only 指定的一個）與學習紀錄檔存進 localStorage
+   * @param {HTMLButtonElement} button
+   * @param {string} [only] 只保存這個檔案（「離線保存本檔」）
+   */
+  async function preloadOffline(button, only) {
     if (!state.settings) return;
-    els.preloadOfflineBtn.disabled = true;
+    button.disabled = true;
     state.metaExpanded = true;
     syncMetaPanel();
     try {
-      const r = await preloadAllForOffline(state.settings, content.parse, (done, total) =>
-        setStatus(`預載中…（${done} / ${total} 個${labels.file}）`),
+      const r = await preloadAllForOffline(
+        state.settings,
+        content.parse,
+        (done, total) => setStatus(`離線保存中…（${done} / ${total} 個${labels.file}）`),
+        { only },
       );
       state.files = r.files; // 檔案清單可能有更新
       for (const [path, title] of Object.entries(r.titles)) if (title) state.titles[path] = title;
       renderFileSelect();
       const parts = [
-        `已快取 ${r.contentCached} / ${r.files.length} 個${labels.file}`,
+        `已快取 ${r.contentCached} / ${r.targets} 個${labels.file}`,
         `學習紀錄：新讀入 ${r.recordsLoaded} 份、保留瀏覽器既有 ${r.recordsKept} 份、沒有紀錄檔 ${r.recordsMissing} 份（離線時用初始樣板建立）`,
       ];
       if (r.failures.length) {
-        setStatus(`預載完成，但有 ${r.failures.length} 個檔案失敗：${r.failures.join('、')}。${parts.join('；')}`, true);
+        setStatus(`離線保存完成，但有 ${r.failures.length} 個檔案失敗：${r.failures.join('、')}。${parts.join('；')}`, true);
       } else {
-        setStatus(`預載完成，可以離線使用。${parts.join('；')}`);
+        setStatus(`離線保存完成，可以離線使用。${parts.join('；')}`);
       }
     } catch (err) {
-      setStatus(`預載失敗：${err.message}`, true);
+      setStatus(`離線保存失敗：${err.message}`, true);
     } finally {
-      els.preloadOfflineBtn.disabled = false;
+      button.disabled = false;
     }
   }
 
@@ -328,8 +363,22 @@ export async function createStudio({ content, root = document.body, configUrl = 
     }
   }
 
+  function renderSectionSelect() {
+    const list = sections();
+    els.sectionSelect.hidden = els.sectionLabel.hidden = list.length === 0;
+    els.sectionSelect.innerHTML = '';
+    for (const s of list) {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = s.label;
+      if (s.id === state.section) opt.selected = true;
+      els.sectionSelect.appendChild(opt);
+    }
+  }
+
   function renderHeaderInfo() {
     renderFileSelect();
+    renderSectionSelect();
     els.recordPathCode.textContent = session?.recordKey
       ? `localStorage「${recordStorageKey(session.recordKey)}」／${state.recordPath}`
       : state.recordPath;
@@ -433,30 +482,36 @@ export async function createStudio({ content, root = document.body, configUrl = 
     }
     const { record } = session.question;
     const tierLabel = session.tierLabel(record.tier);
+    const custom = !!view.customActions;
     els.stageArena.innerHTML = `
-      <div class="swipe-hint-row">
+      ${
+        custom
+          ? ''
+          : `<div class="swipe-hint-row">
         <span>⬅️ 滑左 / A / ←：不熟悉</span>
         <span>滑右 / D / →：熟悉 ➡️</span>
-      </div>
+      </div>`
+      }
 
-      <div data-card class="flashcard">
+      <div data-card class="flashcard${custom ? ' static' : ''}">
         <div class="card-top">
           <span class="pill-badge tier">Tier ${record.tier}${tierLabel ? `・${escapeHtml(tierLabel)}` : ''}</span>
           ${renderCycleBadge()}
         </div>
         <div data-card-body>${view.renderCard(current.entry, current.key)}</div>
       </div>
-
+      ${custom ? '' : `
       <div class="action-bar">
         <button data-answer="unknown" class="bad-btn" type="button">⬅️ 不熟悉（滑左）</button>
         <button data-answer="skip" type="button" title="視為持平並換下一題">🎲 換一題</button>
         <button data-answer="known" class="good-btn" type="button">${escapeHtml(
           view.knownLabel?.() ?? '熟悉（滑右） ➡️',
         )}</button>
-      </div>`;
+      </div>`}`;
 
     const card = els.stageArena.querySelector('[data-card]');
     view.bindCard(card, current.entry, current.key);
+    if (custom) return; // 作答由內容模組處理（ctx.answer）
     attachSwipe(card, { onLeft: answerUnknown, onRight: answerKnown, ignoreSelector: view.swipeIgnoreSelector ?? 'button' });
     const actions = { unknown: answerUnknown, skip: answerSkip, known: answerKnown };
     els.stageArena.querySelectorAll('[data-answer]').forEach((btn) => {
@@ -491,6 +546,17 @@ export async function createStudio({ content, root = document.body, configUrl = 
   els.fileSelect.addEventListener('change', (e) => {
     const chosen = e.target.value;
     if (chosen && chosen !== state.path) openFile(chosen);
+  });
+
+  els.sectionSelect.addEventListener('change', async (e) => {
+    const id = e.target.value;
+    if (!state.data || id === state.section) return;
+    const token = ++loadToken;
+    stopSpeaking();
+    state.preferredSection = id;
+    useSection(id);
+    renderAll();
+    await openRecord(token);
   });
 
   els.strategySelect.addEventListener('change', (e) => {
@@ -541,7 +607,10 @@ export async function createStudio({ content, root = document.body, configUrl = 
 
   els.reloadRecordBtn.addEventListener('click', reloadLearningRecord);
   els.clearAllRecordsBtn.addEventListener('click', clearAllRecords);
-  els.preloadOfflineBtn.addEventListener('click', preloadOffline);
+  els.preloadOfflineBtn.addEventListener('click', () => preloadOffline(els.preloadOfflineBtn));
+  els.cacheCurrentBtn.addEventListener('click', () => {
+    if (state.path) preloadOffline(els.cacheCurrentBtn, state.path);
+  });
 
   els.toggleLogViewBtn.addEventListener('click', () => {
     els.logPanel.hidden = !els.logPanel.hidden;
@@ -553,6 +622,7 @@ export async function createStudio({ content, root = document.body, configUrl = 
     const current = currentEntry();
     if (!current) return;
     if (view.onKey?.(e, current.entry, current.key)) return; // 內容模組自己的按鍵
+    if (view.customActions) return;
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') answerKnown();
     else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') answerUnknown();
   });
@@ -572,6 +642,8 @@ export async function createStudio({ content, root = document.body, configUrl = 
     defaults: state.settings.defaults,
     setStatus,
     speak,
+    stopSpeaking,
+    answer: (result) => answer(result), // customActions 的內容模組用它交回作答結果
     rerender: () => {
       renderContentToolbar();
       renderCard();

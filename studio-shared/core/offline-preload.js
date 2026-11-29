@@ -14,12 +14,14 @@ const CONCURRENCY = 4;
 
 /**
  * @param {object} settings loadSiteSettings() 的結果
- * @param {(json: any) => { title: string }} parse 內容模組的解析函式（確認內容檔可用、取得 title）
+ * @param {(json: any) => { title: string, sections?: { id: string }[] }} parse 內容模組的解析函式
+ *   （確認內容檔可用、取得 title；有 sections 時每個分區各自讀取學習紀錄檔）
  * @param {(done: number, total: number) => void} [onProgress]
+ * @param {{ only?: string }} [options] only：只保存這一個內容檔（「離線保存本檔」）
  * @returns {Promise<{ files: string[], titles: Record<string,string>, contentCached: number,
  *   recordsLoaded: number, recordsKept: number, recordsMissing: number, failures: string[] }>}
  */
-export async function preloadAllForOffline(settings, parse, onProgress = () => {}) {
+export async function preloadAllForOffline(settings, parse, onProgress = () => {}, { only } = {}) {
   const failures = [];
 
   // 1. 設定、策略檔、樣板（本機檔案；失敗只記錄，不中斷）
@@ -43,10 +45,13 @@ export async function preloadAllForOffline(settings, parse, onProgress = () => {
   } catch (err) {
     throw new Error(`無法讀取檔案清單 ${settings.manifestUrl}（${err.message}）`);
   }
+  const allFiles = files;
+  if (only) files = [only];
 
   // 3. 每個內容檔 + 它的學習紀錄檔
   const result = {
-    files,
+    files: allFiles,
+    targets: files.length,
     titles: {},
     contentCached: 0,
     recordsLoaded: 0,
@@ -60,18 +65,23 @@ export async function preloadAllForOffline(settings, parse, onProgress = () => {
   const worker = async () => {
     while (queue.length) {
       const path = queue.shift();
+      let sections = [''];
       try {
-        result.titles[path] = parse(await fetchJsonAndCache(path)).title;
+        const parsed = parse(await fetchJsonAndCache(path));
+        result.titles[path] = parsed.title;
+        if (Array.isArray(parsed.sections) && parsed.sections.length) sections = parsed.sections.map((s) => s.id);
         result.contentCached += 1;
       } catch (err) {
         failures.push(`${path}（${err.message}）`);
       }
-      const key = storageKeyFor(path);
-      if (hasLearningRecord(key)) {
-        result.recordsKept += 1;
-      } else {
+      for (const section of sections) {
+        const key = storageKeyFor(path, section);
+        if (hasLearningRecord(key)) {
+          result.recordsKept += 1;
+          continue;
+        }
         try {
-          const record = await fetchJsonNoCache(buildRecordFilePath(path, settings.recordFolder), 8000);
+          const record = await fetchJsonNoCache(buildRecordFilePath(path, settings.recordFolder, section), 8000);
           if (!looksLikeLearningState(record)) throw new Error('格式不正確');
           saveLearningRecord(key, record);
           result.recordsLoaded += 1;

@@ -1,0 +1,39 @@
+/* ============================================================
+   多益頁面的主題：藍綠色系（考試感）。
+   只影響 <body data-theme="toeic">，其他學習頁面不受影響。
+   ============================================================ */
+[data-theme="toeic"] {
+  /* 覆寫共用 token */
+  --bg: #0b1a1f;
+  --bg-top: #061114;
+  --surface: #12282e;
+  --surface-2: #081417;
+  --surface-hover: #1b3940;
+  --surface-sunken: rgba(8, 20, 23, 0.7);
+  --panel-bg: rgba(18, 40, 46, 0.85);
+  --card-bg: linear-gradient(160deg, #143036 0%, #0d1f24 100%);
+  --border: #24464e;
+  --border-soft: rgba(36, 70, 78, 0.8);
+  --muted: #8fb3ba;
+  --muted-soft: rgba(143, 179, 186, 0.1);
+  --muted-border: rgba(143, 179, 186, 0.35);
+  --accent: #2dd4bf;
+  --accent-text: #5eead4;
+  --accent-text-strong: #99f6e4;
+  --accent-soft: rgba(45, 212, 191, 0.16);
+  --accent-strong-bg: rgba(45, 212, 191, 0.3);
+  --primary-bg: linear-gradient(135deg, #0d9488, #2563eb);
+  --tier-badge-bg: rgba(96, 165, 250, 0.18);
+  --tier-badge-text: #bfdbfe;
+  --tier-badge-border: rgba(96, 165, 250, 0.45);
+  --stage-max-width: 760px;
+
+  /* 多益作答專用 */
+  --choice-size: 3rem;
+  --chosen-bg: rgba(96, 165, 250, 0.22);
+  --chosen-border: #60a5fa;
+  --speaking-bg: rgba(250, 204, 21, 0.14);
+  --speaking-border: #facc15;
+  --speaker-text: #fcd34d;
+  --phonetic-text: #93c5fd;
+}

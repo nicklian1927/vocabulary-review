@@ -17,8 +17,9 @@ import { clearNamespace, getItem, removeItem, setItem, storageKey, STORAGE_KINDS
 const RECORD = STORAGE_KINDS.record;
 
 /** 內容檔路徑 → 紀錄名稱（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100；完整 key 見 recordStorageKey() */
-export function storageKeyFor(contentPath) {
-  return extractFileName(contentPath).replace(/\.json$/i, '');
+export function storageKeyFor(contentPath, section = '') {
+  const base = extractFileName(contentPath).replace(/\.json$/i, '');
+  return section ? `${base}__${section}` : base; // 分區各自一份紀錄：toeic-1__part1
 }
 
 /** 移除 indexes（不需要保存；舊紀錄裡有的也一併拿掉） */
@@ -90,8 +91,8 @@ export function clearAllLearningRecords() {
  * 依載入順序取得學習紀錄。
  * @returns {Promise<{ key: string, state: object, source: 'localStorage' | 'file' | 'template' }>}
  */
-export async function loadLearningRecord({ contentPath, recordPath, templatePath }) {
-  const key = storageKeyFor(contentPath);
+export async function loadLearningRecord({ contentPath, recordPath, templatePath, section = '' }) {
+  const key = storageKeyFor(contentPath, section);
   let source = 'localStorage';
   // 最多三輪：localStorage → 學習紀錄檔 → 樣板；每次存進 localStorage 後都回到第 1 步重新讀取
   for (let round = 0; round < 3; round++) {

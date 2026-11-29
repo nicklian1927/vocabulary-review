@@ -4,7 +4,7 @@
 
 | 框架 | 用途 | 目前的頁面 |
 | --- | --- | --- |
-| `ui/studio-shell.js` → `createStudio()` | **作答型**：出題、作答、學習紀錄、學習策略 | `vocabulary-studio/`（單字） |
+| `ui/studio-shell.js` → `createStudio()` | **作答型**：出題、作答、學習紀錄、學習策略 | `vocabulary-studio/`（單字）、`toeic-studio/`（多益聽力） |
 | `ui/reader-shell.js` → `createReaderStudio()` | **閱讀型**：不作答、沒有學習紀錄，只有內容與離線保存 | `article-studio/`（英文文章） |
 
 ```
@@ -20,7 +20,8 @@ studio-shared/
   ui/
     studio-shell.js         createStudio()：作答型（頁首工具列、設定列、統計、卡片外框、作答按鈕、滑動、鍵盤）
     reader-shell.js         createReaderStudio()：閱讀型（離線保存本篇 / 全部、清除、檔案選單、朗讀語音）
-    swipe.js / tts.js / dom.js
+    speech-sequence.js      依序朗讀（全文、題組、選項）、停止、標示朗讀中的項目
+    swipe.js / tts.js / dom.js（含 clickableWordsHtml：單字可點擊發音）
   styles/
     studio.css              入口（依序引入下面四個檔案）
     tokens.css              設計 token（顏色、圓角、寬度…），所有共用樣式只用這些變數
@@ -48,7 +49,7 @@ import { grammarContent } from './content/grammar.js';
 createStudio({ content: grammarContent, root: document.getElementById('app') });
 ```
 
-共用框架負責：內容檔清單與下拉選單、學習紀錄（localStorage → learning_state 檔 → 樣板）、學習策略 / 排序策略、本輪進度、Tier 統計、下載 / 重新讀取 / 清除全部 / 預載離線、卡片外框與滑動、作答按鈕、←/A 不熟悉、→/D 熟悉。
+共用框架負責：內容檔清單與下拉選單、分區選單、學習紀錄（localStorage → learning_state 檔 → 樣板）、學習策略 / 排序策略、本輪進度、Tier 統計、下載 / 重新讀取 / 清除全部、離線保存（本檔 / 全部）、卡片外框與滑動、作答按鈕、←/A 不熟悉、→/D 熟悉。
 
 ## 內容模組介面
 
@@ -61,15 +62,20 @@ export const grammarContent = {
   labels: { topic: '文法', item: '句型', file: '文法檔' }, // 畫面文字用的名稱；topic 用於「清除全部文法紀錄」
   speechLang: 'en-US',                 // 發音語言（可省略）
 
-  /** 解析內容檔：items 的 key 就是學習紀錄的 word_key */
-  parse(json) { return { title, description, items: { [key]: entry } }; },
+  /**
+   * 解析內容檔：items 的 key 就是學習紀錄的 word_key。
+   * sections（可省略）：把檔案分成幾個練習分區（例如多益的 Part 1～4），框架會顯示分區選單，
+   * 每個分區各自一份學習紀錄（localStorage：<檔名>__<分區 id>、紀錄檔：<檔名>__<分區 id>_learning_state.json）
+   */
+  parse(json) { return { title, description, items: { [key]: entry }, sections: [{ id, label, itemKeys }] }; },
 
   /** 狀態訊息中顯示的名稱（可省略，預設用 key） */
   itemText(entry, key) { return entry?.title || key; },
 
   /**
-   * 建立畫面：ctx = { defaults, setStatus, speak(text, rate), rerender() }
+   * 建立畫面：ctx = { defaults, setStatus, speak(text, rate, { onEnd }), stopSpeaking(), answer(result), rerender() }
    *   defaults：config.json 的 defaults（內容自己的預設開關）
+   *   answer(result)：customActions 時用它交回作答結果（'CORRECT' | 'NEUTRAL' | 'WRONG'）
    *   rerender()：內容狀態改變後呼叫，重畫卡片與開關按鈕
    */
   createView(ctx) {
@@ -82,6 +88,7 @@ export const grammarContent = {
       knownLabel() { return '熟悉（滑右） ➡️'; },   // 可省略
       onKey(e, entry, key) { return false; },      // 內容自己的按鍵；處理了回傳 true（可省略）
       swipeIgnoreSelector: '.speak-word',          // 這些元素上按下不觸發滑動（可省略）
+      customActions: false, // true：不顯示滑動 / 熟悉 / 不熟悉，作答由卡片內容自己處理並呼叫 ctx.answer()（例：多益）
     };
   },
 };

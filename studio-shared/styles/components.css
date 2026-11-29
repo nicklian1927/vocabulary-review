@@ -269,3 +269,7 @@
     border-radius: 16px;
   }
 }
+
+.flashcard.static {
+  touch-action: auto;
+}

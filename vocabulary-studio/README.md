@@ -33,6 +33,7 @@ python3 -m http.server 8000
 | 紀錄學習紀錄 | 每次出題、作答、切換策略後存進 localStorage；不保存 `indexes`（載入時由函式庫依 words 重新排序） |
 | 本輪進度 | 卡片上方顯示「本輪第 x / N 題・還剩 n 題結算本輪」；隨機階層型不分輪次 |
 | 匯出學習紀錄 | 從 localStorage 取出：「📄 學習紀錄 JSON」顯示，「💾 下載學習紀錄 JSON」下載為 `<檔名>_learning_state.json` |
+| 離線保存本檔 | 同「預載全部」，但只保存目前的單字檔與它的學習紀錄檔 |
 | 預載全部（離線用） | 把 `config.json`、策略檔、樣板、`manifest.json` 與所有單字檔存進 localStorage 的離線快取（key = `studio:vocabulary:offline:<網址>`）；每個單字檔的 `learning_state/<檔名>_learning_state.json` 直接存成學習紀錄（瀏覽器已有紀錄的不覆蓋）。之後讀取時網路失敗會自動改用快取 |
 | 清除全部單字紀錄 | 只清除單字主題的 localStorage（`studio:vocabulary:*`：所有單字檔的學習紀錄與離線快取），其他學習主題不受影響；再重新載入目前單字檔的紀錄 |
 | 重新讀取紀錄 | 移除 localStorage 中這個單字檔的紀錄，重新走一次載入流程 |

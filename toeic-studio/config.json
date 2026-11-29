@@ -1,0 +1,21 @@
+{
+  "content": {
+    "baseUrl": "https://raw.githubusercontent.com/nicklian1927/english-trainer/refs/heads/resource/toeic_json/",
+    "manifestFile": "manifest.json"
+  },
+  "defaults": {},
+  "learningRecord": {
+    "folder": "learning_state",
+    "templateFile": "./template.json"
+  },
+  "strategies": [
+    "./FORGETTING_CURVE.json",
+    "./NEW_WORD_SPRINT.json",
+    {
+      "strategy_id": "RANDOM_TIER",
+      "strategy_name": "隨機階層型",
+      "scheduler": "RANDOM_TIER"
+    }
+  ],
+  "sortStrategyId": "AVL_TREE"
+}
