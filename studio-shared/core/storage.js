@@ -4,6 +4,7 @@
 // 每個學習頁面（內容模組）有自己的命名空間，key 一律加上前綴，避免不同主題互相覆蓋或清除：
 //   studio:<主題>:record:<檔名>     學習紀錄（例：studio:vocabulary:record:verb-1-100）
 //   studio:<主題>:offline:<網址>    離線快取
+//   studio:<主題>:pref:<名稱>       偏好設定（例：朗讀語音）
 // 「清除全部紀錄」只移除目前主題前綴的 key，其他主題與其他網站資料不受影響。
 //
 // 一個頁面只有一個主題：createStudio() 啟動時呼叫 configureStorage(content.id)。
@@ -11,7 +12,7 @@
 
 let namespace = 'default';
 
-export const STORAGE_KINDS = { record: 'record', offline: 'offline' };
+export const STORAGE_KINDS = { record: 'record', offline: 'offline', pref: 'pref' };
 
 /** 設定目前頁面的主題（只能是英數字、- 或 _） */
 export function configureStorage(ns) {

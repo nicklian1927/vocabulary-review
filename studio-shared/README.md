@@ -1,6 +1,11 @@
 # studio-shared：學習頁面共用框架
 
-所有學習頁面（目前是 `vocabulary-studio/`）共用的版面、流程與樣式。學習頁面只需要提供「內容模組」與自己的主題。
+所有學習頁面共用的版面、流程與樣式。學習頁面只需要提供「內容模組」與自己的主題。共用框架有兩種：
+
+| 框架 | 用途 | 目前的頁面 |
+| --- | --- | --- |
+| `ui/studio-shell.js` → `createStudio()` | **作答型**：出題、作答、學習紀錄、學習策略 | `vocabulary-studio/`（單字） |
+| `ui/reader-shell.js` → `createReaderStudio()` | **閱讀型**：不作答、沒有學習紀錄，只有內容與離線保存 | `article-studio/`（英文文章） |
 
 ```
 studio-shared/
@@ -13,7 +18,8 @@ studio-shared/
     offline-preload.js      預載全部（離線用）
     review-session.js       ReviewSession：包裝學習策略函式庫（出題、作答、輪次、策略切換、保存）
   ui/
-    studio-shell.js         createStudio()：頁首工具列、設定列、統計、卡片外框、作答按鈕、滑動、鍵盤
+    studio-shell.js         createStudio()：作答型（頁首工具列、設定列、統計、卡片外框、作答按鈕、滑動、鍵盤）
+    reader-shell.js         createReaderStudio()：閱讀型（離線保存本篇 / 全部、清除、檔案選單、朗讀語音）
     swipe.js / tts.js / dom.js
   styles/
     studio.css              入口（依序引入下面四個檔案）
@@ -76,6 +82,29 @@ export const grammarContent = {
       knownLabel() { return '熟悉（滑右） ➡️'; },   // 可省略
       onKey(e, entry, key) { return false; },      // 內容自己的按鍵；處理了回傳 true（可省略）
       swipeIgnoreSelector: '.speak-word',          // 這些元素上按下不觸發滑動（可省略）
+    };
+  },
+};
+```
+
+## 閱讀型內容模組介面（createReaderStudio）
+
+閱讀型頁面不作答、沒有學習紀錄；框架負責檔案清單與選單、離線保存（本篇 / 全部，已保存的在選單標 ✓）、清除該主題的離線資料、朗讀語音選擇（存在 `studio:<id>:pref:voice`）。
+
+```js
+export const articleContent = {
+  id: 'article', theme: 'article', title: '英文文章閱讀 Studio',
+  labels: { topic: '文章', file: '文章' },
+  speechLang: 'en-US',
+  parse(json) { return { title, ...任何內容需要的資料 }; },
+  /** ctx = { defaults, setStatus, speak(text, rate, { onEnd }), stopSpeaking(), rerender() } */
+  createView(ctx) {
+    return {
+      toolbarButtons: [{ render: () => ({ label, active }), onClick: () => '狀態訊息' }], // 可省略
+      reset() {},               // 切換檔案時（例如停止朗讀）
+      render(data) { return '<div>…</div>'; }, // 必須只有一個根元素
+      bind(rootEl, data) {},    // 綁定事件（rootEl 每次 render 都是新的）
+      onKey(e, data) { return false; },        // 可省略
     };
   },
 };

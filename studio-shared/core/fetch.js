@@ -34,6 +34,15 @@ function writeOfflineCache(url, data) {
   }
 }
 
+/** 這個網址是否已存進離線快取 */
+export function isOfflineCached(url) {
+  try {
+    return getItem(STORAGE_KINDS.offline, absoluteUrl(url)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** 只讀網路、不寫快取 */
 export async function fetchJsonNoCache(url, timeoutMs = 4000) {
   const res = await fetchWithTimeout(url, timeoutMs);

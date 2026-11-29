@@ -1,0 +1,44 @@
+/* ============================================================
+   文章頁面的主題：暖色系、閱讀用的襯線字體。
+   只影響 <body data-theme="article">，其他學習頁面不受影響。
+   ============================================================ */
+[data-theme="article"] {
+  /* 覆寫共用 token */
+  --bg: #17130d;
+  --bg-top: #0f0c08;
+  --surface: #262017;
+  --surface-2: #14100a;
+  --surface-hover: #362c1e;
+  --surface-sunken: rgba(20, 16, 10, 0.7);
+  --panel-bg: rgba(38, 32, 23, 0.85);
+  --card-bg: linear-gradient(160deg, #2a2318 0%, #1c170f 100%);
+  --border: #4a3d2a;
+  --border-soft: rgba(74, 61, 42, 0.75);
+  --text: #faf6ee;
+  --text-strong: #fffaf0;
+  --text-soft: #e7dcc8;
+  --muted: #b3a48a;
+  --muted-soft: rgba(179, 164, 138, 0.1);
+  --muted-border: rgba(179, 164, 138, 0.35);
+  --accent: #f59e0b;
+  --accent-text: #fcd34d;
+  --accent-text-strong: #fde68a;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-strong-bg: rgba(245, 158, 11, 0.32);
+  --primary-bg: linear-gradient(135deg, #d97706, #be123c);
+  --cycle-badge-bg: rgba(52, 211, 153, 0.14);
+  --cycle-badge-text: #a7f3d0;
+  --cycle-badge-border: rgba(52, 211, 153, 0.45);
+  --page-max-width: 1120px;
+
+  /* 文章閱讀專用 */
+  --reading-font: Georgia, "Times New Roman", "Noto Serif TC", serif;
+  --reading-size: 1.14rem;
+  --reading-line-height: 1.95;
+  --sentence-current-bg: rgba(245, 158, 11, 0.14);
+  --sentence-current-line: #f59e0b;
+  --sentence-speaking-bg: rgba(52, 211, 153, 0.2);
+  --sentence-speaking-text: #d1fae5;
+  --translation-text: #d6c7a8;
+  --phonetic-text: #93c5fd;
+}

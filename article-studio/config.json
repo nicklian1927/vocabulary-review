@@ -1,0 +1,9 @@
+{
+  "content": {
+    "baseUrl": "https://raw.githubusercontent.com/nicklian1927/english-trainer/refs/heads/resource/articles_json/",
+    "manifestFile": "manifest.json"
+  },
+  "defaults": {
+    "showTranslation": false
+  }
+}
