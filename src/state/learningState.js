@@ -22,7 +22,6 @@ export function createInitialState(defaultConfig) {
     },
     tiers: {},
     words: {},
-    indexes: {},
   };
   return normalizeState(state);
 }
@@ -45,8 +44,7 @@ export function normalizeState(input) {
     },
     tiers: {},
     words: { ...(s.words ?? {}) },
-    indexes: { ...(s.indexes ?? {}) },
-  };
+  }; // 不保存 indexes：載入時依 words 重新排序
   for (const t of TIERS) {
     const old = s.tiers?.[tierKey(t)];
     state.tiers[tierKey(t)] = {

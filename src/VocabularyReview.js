@@ -73,10 +73,9 @@ export class VocabularyReview {
     }
     this.rt = this.buildRuntime(learningState);
   }
-  /** 目前的學習紀錄 JSON（副本，修改它不會影響內部資料） */
+  /** 目前的學習紀錄 JSON（副本，修改它不會影響內部資料）；不含索引排序，載入時依 words 重新排序 */
   getLearningState() {
-    const rt = this.runtime();
-    return structuredClone({ ...rt.state, indexes: rt.data.snapshotIndexes() });
+    return structuredClone(this.runtime().state);
   }
   // ---------- 策略 ----------
   /** 可選的學習策略（決定出題順序的方式） @returns {import('./typedefs.js').StrategyInfo[]} */
@@ -108,13 +107,14 @@ export class VocabularyReview {
   }
   /**
    * 切換排序策略，立即生效。學習紀錄保留，索引依新的排序策略重建：
-   * 新策略接受目前的順序時沿用（例如同分的字維持原順序），否則重新排序。
+   * 新策略接受目前記憶體中的順序時沿用（例如同分的字維持原順序），否則重新排序。
    */
   switchSortStrategy(sortStrategyId) {
     this.sortStrategy(sortStrategyId); // 不存在時拋錯
     if (this.rt) {
       const current = this.getLearningState();
-      this.rt = this.buildRuntime(current, { sortStrategyId, process: false });
+      const indexes = this.rt.data.snapshotIndexes();
+      this.rt = this.buildRuntime(current, { sortStrategyId, process: false, indexes });
     }
     this.sortStrategyId = sortStrategyId;
   }
@@ -157,13 +157,13 @@ export class VocabularyReview {
     return s;
   }
   /** 全部重新組裝；任何一步失敗都不會動到目前的 runtime */
-  buildRuntime(raw, { sortStrategyId = this.sortStrategyId, process = true } = {}) {
+  buildRuntime(raw, { sortStrategyId = this.sortStrategyId, process = true, indexes = {} } = {}) {
     const processor = process ? (this.options.processor ?? noopProcessor) : noopProcessor;
     const state = normalizeState(processor.process(normalizeState(raw))); // R-72
     const engine = this.sortStrategy(sortStrategyId).createEngine();
     if (!engine.has(REQUIRED_INDEX)) throw new Error(`${REQUIRED_INDEX} 為必要索引（選字與遞補使用）`);
     const data = new LocalWordDataAccess(engine);
-    data.load(state.words, state.indexes);
+    data.load(state.words, indexes); // 學習紀錄不含索引；只有切換排序策略時沿用記憶體中的順序
     const frequency = new FrequencyDomain(state, data);
     let strategies;
     const scoring = () => strategies.scoring;

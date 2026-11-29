@@ -54,7 +54,12 @@ export function createHarness(opts = {}) {
     ...(ctx.sortStrategyId ? { sortStrategyId: ctx.sortStrategyId } : {}),
     ...opts.options,
   });
-  return { app, clock, stored: () => app.getLearningState() };
+  return {
+    app,
+    clock,
+    stored: () => app.getLearningState(),
+    indexes: () => app.rt.data.snapshotIndexes(), // 記憶體中的索引排序（學習紀錄不含索引）
+  };
 }
 export const w = (word_key, tier, freq_times, score) => ({
   word_key,
@@ -62,7 +67,7 @@ export const w = (word_key, tier, freq_times, score) => ({
   freq_times,
   score,
 });
-/** 由空白紀錄組出一份 learning_state；indexes 留空，載入時會自動重新排序 */
+/** 由空白紀錄組出一份 learning_state（不含索引，載入時依 words 排序） */
 export function makeState(words, patch = {}) {
   const state = createInitialState(loadPublicFiles()['strategy_forgetting_curve.json']);
   state.cycle_state = {
@@ -72,7 +77,6 @@ export function makeState(words, patch = {}) {
   };
   for (const [t, v] of Object.entries(patch.tiers ?? {})) Object.assign(state.tiers[`tier-${t}`], v);
   state.words = Object.fromEntries(words.map((r) => [r.word_key, r]));
-  state.indexes = {};
   return state;
 }
 export function harnessWithState(state, opts = {}) {

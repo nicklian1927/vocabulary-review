@@ -1,7 +1,7 @@
 // ============================================================
 // 讀取網站設定、單字檔清單、單字檔與策略檔
 // ============================================================
-const DEFAULT_REVIEW_FOLDER = 'review';
+const DEFAULT_REVIEW_FOLDER = 'learning_state';
 const DEFAULT_TEMPLATE_FILE = './template.json';
 const DEFAULT_STRATEGIES = [
   './FORGETTING_CURVE.json',

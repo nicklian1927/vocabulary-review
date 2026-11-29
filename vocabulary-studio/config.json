@@ -10,7 +10,7 @@
     "dueFirst": true
   },
   "learningRecord": {
-    "reviewFolder": "review",
+    "reviewFolder": "learning_state",
     "templateFile": "./template.json"
   },
   "strategies": [

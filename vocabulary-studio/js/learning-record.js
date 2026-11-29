@@ -4,9 +4,10 @@
 // 每個單字檔一份紀錄，localStorage 的 key = 單字檔名（省略副檔名），切換單字檔時互不影響。
 // 載入順序：
 //   1. localStorage 有資料 → 使用它
-//   2. 沒有 → 讀取 review/<檔名>_review.json，存進 localStorage 後重新走一次 1
+//   2. 沒有 → 讀取 learning_state/<檔名>_review.json，存進 localStorage 後重新走一次 1
 //   3. 也沒有 → 讀取 template.json，存進 localStorage 後重新走一次 1
 //   4. 以上都失敗 → 拋出錯誤
+// 保存與匯出的紀錄不含 indexes：載入時函式庫會依 words 重新排序
 // ============================================================
 import { looksLikeLearningState } from '../../src/index.js';
 import { fetchWithTimeout, extractFileName } from './vocab-loader.js';
@@ -14,6 +15,12 @@ import { fetchWithTimeout, extractFileName } from './vocab-loader.js';
 /** 單字檔路徑 → localStorage key（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100 */
 export function storageKeyFor(vocabPath) {
   return extractFileName(vocabPath).replace(/\.json$/i, '');
+}
+
+/** 移除 indexes（不需要保存；舊紀錄裡有的也一併拿掉） */
+function withoutIndexes(learningState) {
+  const { indexes, ...rest } = learningState;
+  return rest;
 }
 
 function readStorage(key) {
@@ -28,7 +35,7 @@ function readStorage(key) {
   if (!looksLikeLearningState(parsed)) {
     throw new Error(`localStorage 中「${key}」的學習紀錄格式不正確，可按「重新讀取紀錄」清除後重新載入`);
   }
-  return parsed;
+  return withoutIndexes(parsed);
 }
 
 /** 讀取 JSON 檔；不存在、讀取失敗或不是學習紀錄格式（例如舊版的 progress 格式）→ null */
@@ -37,7 +44,7 @@ async function fetchLearningState(url) {
     const res = await fetchWithTimeout(url, 4000);
     if (!res.ok) return null;
     const json = await res.json();
-    return looksLikeLearningState(json) ? json : null;
+    return looksLikeLearningState(json) ? withoutIndexes(json) : null;
   } catch {
     return null;
   }
@@ -46,7 +53,7 @@ async function fetchLearningState(url) {
 /** 寫入 localStorage；空間不足等錯誤會拋出 */
 export function saveLearningRecord(key, learningState) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(learningState));
+    window.localStorage.setItem(key, JSON.stringify(withoutIndexes(learningState)));
   } catch (err) {
     throw new Error(`無法寫入 localStorage「${key}」：${err.message}`);
   }
@@ -57,7 +64,7 @@ export function exportLearningRecord(key) {
   return readStorage(key);
 }
 
-/** 重新讀取：移除 localStorage 的紀錄（之後再呼叫 loadLearningRecord 就會從 review 檔或樣板重新載入） */
+/** 重新讀取：移除 localStorage 的紀錄（之後再呼叫 loadLearningRecord 就會從 learning_state 檔或樣板重新載入） */
 export function clearLearningRecord(key) {
   window.localStorage.removeItem(key);
 }

@@ -47,7 +47,6 @@
  * @property {CycleState} cycle_state
  * @property {Record<'tier-1'|'tier-2'|'tier-3'|'tier-4'|'tier-5', TierState>} tiers
  * @property {Record<string, WordRecord>} words
- * @property {Indexes} indexes
  */
 
 // ---------- 索引查詢條件（規格書 3.6；min / max 含邊界，省略 = 不限） ----------

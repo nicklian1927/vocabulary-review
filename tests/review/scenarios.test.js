@@ -33,7 +33,8 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       const s = h.stored();
       expect(s.words.ideal).toEqual({ word_key: 'ideal', tier: 3, freq_times: -1, score: 45 });
       expect(s.tiers['tier-3']).toEqual({ tier: 3, freq_min: 0, freq_max: 0, words: {} });
-      expect(s.indexes).toEqual({
+      expect(s).not.toHaveProperty('indexes');
+      expect(h.indexes()).toEqual({
         freq_times: ['ideal'],
         tier_freq_times: ['ideal'],
         tier_score_freq_times: ['ideal'],
@@ -146,7 +147,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       const s = h.stored();
       expect(s.words.ideal).toMatchObject({ score: 37, tier: 2 });
       expect(s.words.zebra).toMatchObject({ score: 73, tier: 4 });
-      expect(s.indexes.tier_score_freq_times).toEqual(['ideal', 'zebra']);
+      expect(h.indexes().tier_score_freq_times).toEqual(['ideal', 'zebra']);
       expect(Date.parse(s.cycle_state.last_decay_sweep_at)).toBe(Date.parse('2026-11-30T05:00:00+08:00'));
     });
     test('第一次使用只記錄時間（R-50）', async () => {
@@ -209,7 +210,7 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       const h = harnessWithState(
         makeState([w('apple', 1, 12, 15), w('banana', 2, 5, 25), w('cherry', 1, 30, 8)]),
       );
-      expect(h.stored().indexes).toEqual({
+      expect(h.indexes()).toEqual({
         freq_times: ['banana', 'apple', 'cherry'],
         tier_freq_times: ['apple', 'cherry', 'banana'],
         tier_score_freq_times: ['cherry', 'apple', 'banana'],
@@ -225,7 +226,8 @@ describe('學習紀錄（只在記憶體）與策略清單', () => {
     expect(process).toHaveBeenCalledOnce();
     const s = h.stored();
     expect(s.words).toEqual({});
-    expect(s.indexes).toEqual({ freq_times: [], tier_freq_times: [], tier_score_freq_times: [] });
+    expect(s).not.toHaveProperty('indexes');
+    expect(h.indexes()).toEqual({ freq_times: [], tier_freq_times: [], tier_score_freq_times: [] });
     expect(s.cycle_state).toMatchObject({
       active_strategy_id: 'FORGETTING_CURVE',
       pending_strategy_id: null,
@@ -395,11 +397,12 @@ describe('排序策略', () => {
   test('B+ Tree 產生的紀錄可以用 AVL 載入，反之亦然', () => {
     const bplus = harnessWithState(tiedState(), B_PLUS);
     const saved = bplus.stored();
-    expect(saved.indexes.tier_freq_times).toEqual(['bread', 'apple', 'cake']);
+    expect(saved).not.toHaveProperty('indexes');
+    expect(bplus.indexes().tier_freq_times).toEqual(['bread', 'apple', 'cake']);
     const avl = harnessWithState(saved);
-    expect(avl.stored().indexes.tier_freq_times).toEqual(['apple', 'bread', 'cake']);
+    expect(avl.indexes().tier_freq_times).toEqual(['apple', 'bread', 'cake']);
     const back = harnessWithState(avl.stored(), B_PLUS);
-    expect(back.stored().indexes.tier_freq_times).toEqual(['apple', 'bread', 'cake']);
+    expect(back.stored()).not.toHaveProperty('indexes');
   });
   test('自訂排序策略；缺少 tier_freq_times 時無法載入紀錄', () => {
     const broken = {
@@ -463,5 +466,15 @@ describe('排序策略', () => {
     }
     expect(bplus.search('tier_freq_times', { tier: 1, limit: 1 })).toHaveLength(1);
     expect(bplus.search('tier_freq_times', { tier: 9 })).toEqual([]);
+  });
+});
+
+describe('學習紀錄不含索引', () => {
+  test('載入帶有 indexes 的舊紀錄：忽略並依 words 重新排序，取出時也沒有 indexes', () => {
+    const old = { ...makeState([w('apple', 1, 12, 15), w('banana', 2, 5, 25)]) };
+    old.indexes = { freq_times: ['apple', 'banana'], tier_freq_times: ['banana', 'apple'] };
+    const h = harnessWithState(old);
+    expect(h.stored()).not.toHaveProperty('indexes');
+    expect(h.indexes().freq_times).toEqual(['banana', 'apple']);
   });
 });

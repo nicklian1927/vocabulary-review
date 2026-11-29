@@ -46,10 +46,5 @@
       "words": {}
     }
   },
-  "words": {},
-  "indexes": {
-    "freq_times": [],
-    "tier_freq_times": [],
-    "tier_score_freq_times": []
-  }
+  "words": {}
 }

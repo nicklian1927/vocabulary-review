@@ -310,11 +310,6 @@ flowchart LR
   },
   "words": {
     "ideal": { "word_key": "ideal", "tier": 3, "score": 52, "freq_times": 1 }
-  },
-  "indexes": {
-    "freq_times": ["ideal"],
-    "tier_freq_times": ["ideal"],
-    "tier_score_freq_times": ["ideal"]
   }
 }
 ```
@@ -324,9 +319,8 @@ flowchart LR
 | `cycle_state` | 使用中的策略、等待切換的策略、計分策略、本輪剩餘配額、上次時間扣分的時間 |
 | `tiers` | 每個 Tier 的 freq_min / freq_max，給防偏移使用（範例只列出 tier-3，實際會有 tier-1 到 tier-5） |
 | `words` | 每個字的 tier、score、freq_times |
-| `indexes` | 三個索引的排序結果。載入時若與 words 不一致，會自動重新排序 |
 
-缺少的欄位會在載入時補齊（`normalizeState`）。至少要有 `cycle_state` 和 `tiers`，否則 `loadLearningState` 會拋錯。
+學習紀錄不含索引排序：每次載入時依 `words` 重新排序（舊紀錄裡的 `indexes` 會被忽略，取出時也不會再有）。缺少的欄位會在載入時補齊（`normalizeState`）。至少要有 `cycle_state` 和 `tiers`，否則 `loadLearningState` 會拋錯。
 
 **流程端的責任**
 

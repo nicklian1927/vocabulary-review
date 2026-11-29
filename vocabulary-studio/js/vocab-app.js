@@ -33,7 +33,7 @@ const TIERS = [1, 2, 3, 4, 5];
 const RESULT_LABELS = { CORRECT: '答對', NEUTRAL: '持平', WRONG: '答錯' };
 const SOURCE_LABELS = {
   localStorage: '已載入瀏覽器保存的紀錄',
-  review: '已從 review 檔載入',
+  review: '已從 learning_state 檔載入',
   template: '已從初始樣板建立',
 };
 
@@ -182,7 +182,7 @@ async function openVocabFile(vocabPath) {
 async function reloadLearningRecord() {
   if (!state.vocabulary) return;
   const ok = window.confirm(
-    `確定要移除瀏覽器中「${state.recordKey}」的學習紀錄，並從 review 檔（或初始樣板）重新讀取嗎？\n尚未下載的作答紀錄會遺失。`,
+    `確定要移除瀏覽器中「${state.recordKey}」的學習紀錄，並從 learning_state 檔（或初始樣板）重新讀取嗎？\n尚未下載的作答紀錄會遺失。`,
   );
   if (!ok) return;
   clearLearningRecord(state.recordKey);
@@ -262,6 +262,27 @@ const answerSkip = () => answer('NEUTRAL');
 // ============================================================
 // 學習策略與排序策略
 // ============================================================
+
+/**
+ * 本輪進度：配額策略回傳 { current, size, remaining }（remaining 含目前這一題，答完 remaining 題就結算本輪）；
+ * 隨機階層型不分輪次，回傳 null
+ */
+function cycleProgress() {
+  if (!state.recordReady) return null;
+  const strategy = app.listStrategies().find((s) => s.strategy_id === app.activeStrategyId);
+  if (!strategy || strategy.scheduler === 'RANDOM_TIER') return null;
+  const { cycle_size: size, remaining_quotas: quotas } = app.getLearningState().cycle_state;
+  const remaining = TIERS.reduce((sum, t) => sum + (quotas[String(t)] ?? 0), 0);
+  if (!size || remaining <= 0 || remaining > size) return null;
+  return { current: size - remaining + 1, size, remaining };
+}
+
+function renderCycleBadge() {
+  const p = cycleProgress();
+  if (!p) return '<span class="cycle-badge muted">隨機階層型：不分輪次</span>';
+  const tail = p.remaining === 1 ? '這題答完就結算本輪' : `還剩 ${p.remaining} 題結算本輪`;
+  return `<span class="cycle-badge" title="本輪共 ${p.size} 題">本輪第 ${p.current} / ${p.size} 題・${tail}</span>`;
+}
 
 function tierLabel(tier) {
   try {
@@ -545,6 +566,7 @@ function renderCardArena() {
     <div id="flashcard" class="flashcard">
       <div class="card-top">
         <span class="stage-badge">Tier ${record.tier}${label ? `・${escapeHtml(label)}` : ''}</span>
+        ${renderCycleBadge()}
       </div>
 
       <div class="word-row">

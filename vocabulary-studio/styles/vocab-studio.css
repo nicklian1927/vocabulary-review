@@ -279,6 +279,23 @@ button.bad-btn:hover {
   margin-bottom: 12px;
 }
 
+.cycle-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(52, 211, 153, 0.14);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.cycle-badge.muted {
+  background: rgba(148, 163, 184, 0.1);
+  color: var(--muted);
+  border-color: rgba(148, 163, 184, 0.35);
+  font-weight: 500;
+}
+
 .stage-badge {
   padding: 4px 10px;
   border-radius: 999px;
