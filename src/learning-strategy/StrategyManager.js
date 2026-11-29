@@ -104,23 +104,34 @@ export class StrategyManager {
   get antiSkew() {
     return this.active.antiSkew ?? this.scoringStrategy.antiSkew;
   }
-  /** R-13、R-14 */
+  /**
+   * R-13、R-14：涉及 RANDOM_TIER，或本輪還沒有作答（尚未開始）→ 立即生效；
+   * 配額策略之間且本輪已經開始作答 → 等本輪結束後生效
+   */
   requestSwitch(id) {
     const target = this.registry.getConfig(id);
+    if (id === this.active.id) {
+      this.cycle.pending_strategy_id = null; // 選回目前的策略：取消等待中的切換
+      return;
+    }
     const involvesRandom =
       this.active.config.scheduler === 'RANDOM_TIER' || target.scheduler === 'RANDOM_TIER';
-    if (involvesRandom) {
+    if (involvesRandom || !this.scheduler.hasStarted()) {
       this.apply(id);
       return;
     }
-    this.cycle.pending_strategy_id = id === this.active.id ? null : id;
+    this.cycle.pending_strategy_id = id;
   }
   /** 每次出題前呼叫：一輪結束就開新輪，有 pending 先切換 */
   beginCycleIfNeeded() {
-    if (!this.scheduler.isCycleEnd()) return;
     const pending = this.cycle.pending_strategy_id;
-    if (pending) this.apply(pending);
-    else this.scheduler.startNewCycle();
+    // 有等待中的切換、且本輪還沒作答（包含本輪剛結束）→ 立即切換
+    // （例如舊版留下的 pending，或載入的紀錄本來就帶著 pending）
+    if (pending && !this.scheduler.hasStarted()) {
+      this.apply(pending);
+      return;
+    }
+    if (this.scheduler.isCycleEnd()) this.scheduler.startNewCycle();
   }
   apply(id) {
     const next = this.registry.create(id, this.deps());

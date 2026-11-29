@@ -56,7 +56,7 @@ saveToSomewhere(app.getLearningState());
 | `getLearningState()` | 取出目前的學習紀錄 | LearningState JSON（副本） |
 | `listStrategies()` | 可選的學習策略 | `{ strategy_id, strategy_name, scheduler }[]` |
 | `activeStrategyId` | 目前使用中的策略（getter） | string |
-| `requestStrategySwitch(id)` | 切換策略；配額策略之間下一輪生效，涉及 RANDOM_TIER 時立即生效 | — |
+| `requestStrategySwitch(id)` | 切換策略；本輪還沒作答或涉及 RANDOM_TIER 時立即生效，配額策略之間且本輪已開始作答時下一輪生效 | — |
 | `listSortStrategies()` | 可選的排序策略，不需要先 init | `{ sort_strategy_id, sort_strategy_name, description }[]` |
 | `activeSortStrategyId` | 目前使用的排序策略（getter） | string |
 | `switchSortStrategy(id)` | 切換排序策略，立即生效；學習紀錄保留，索引依新策略重建 | — |

@@ -89,7 +89,10 @@ export class VocabularyReview {
   get activeStrategyId() {
     return this.runtime().strategies.activeId;
   }
-  /** 配額策略之間的切換在下一輪生效；涉及 RANDOM_TIER 時立即生效（R-13、R-14） */
+  /**
+   * 切換學習策略（R-13、R-14）：本輪還沒作答或涉及 RANDOM_TIER 時立即生效；
+   * 配額策略之間且本輪已開始作答時，等本輪結束後生效。立即生效後請重新出題。
+   */
   requestStrategySwitch(strategyId) {
     this.runtime().strategies.requestSwitch(strategyId);
   }

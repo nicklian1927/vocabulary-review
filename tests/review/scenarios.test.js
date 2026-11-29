@@ -192,6 +192,45 @@ describe.each(SORT_STRATEGY_IDS)('排序策略 %s', (SORT) => {
       expect(s.cycle_state.remaining_quotas).toEqual({ 1: 5, 2: 4, 3: 7, 4: 3, 5: 1 });
       expect(r.tier_plan).toBe(3);
     });
+    test('15b 本輪還沒作答 → 配額策略立即切換；已作答則等本輪結束', async () => {
+      const h = harnessWithState(makeState(wordsInAllTiers()));
+      h.app.nextQuestion(); // 只出題、未作答，仍算尚未開始
+      h.app.requestStrategySwitch('NEW_WORD_SPRINT');
+      let s = h.stored();
+      expect(h.app.activeStrategyId).toBe('NEW_WORD_SPRINT');
+      expect(s.cycle_state.pending_strategy_id).toBeNull();
+      expect(s.cycle_state.remaining_quotas).toEqual({ 1: 5, 2: 4, 3: 7, 4: 3, 5: 1 });
+      // 尚未開始時可以再切回
+      h.app.requestStrategySwitch('FORGETTING_CURVE');
+      expect(h.app.activeStrategyId).toBe('FORGETTING_CURVE');
+      // 答一題後就要等本輪結束
+      const r = q(h.app.nextQuestion());
+      h.app.settle({ record: r.record, tier_plan: r.tier_plan, result: 'NEUTRAL' });
+      h.app.requestStrategySwitch('NEW_WORD_SPRINT');
+      s = h.stored();
+      expect(h.app.activeStrategyId).toBe('FORGETTING_CURVE');
+      expect(s.cycle_state.pending_strategy_id).toBe('NEW_WORD_SPRINT');
+      // 選回目前的策略 → 取消等待中的切換
+      h.app.requestStrategySwitch('FORGETTING_CURVE');
+      expect(h.stored().cycle_state.pending_strategy_id).toBeNull();
+    });
+    test('15c 載入的紀錄帶著 pending、但本輪還沒作答 → 出題時立即切換', async () => {
+      const h = harnessWithState(
+        makeState(wordsInAllTiers(), {
+          cycle: {
+            active_strategy_id: 'NEW_WORD_SPRINT',
+            pending_strategy_id: 'FORGETTING_CURVE',
+            remaining_quotas: { 1: 5, 2: 4, 3: 7, 4: 3, 5: 1 },
+          },
+        }),
+      );
+      expect(h.app.activeStrategyId).toBe('NEW_WORD_SPRINT');
+      h.app.nextQuestion();
+      const s = h.stored();
+      expect(h.app.activeStrategyId).toBe('FORGETTING_CURVE');
+      expect(s.cycle_state.pending_strategy_id).toBeNull();
+      expect(s.cycle_state.remaining_quotas).toEqual({ 1: 7, 2: 5, 3: 5, 4: 2, 5: 1 });
+    });
     test('16 中途離開後續接（上層取出紀錄、之後再傳回來）', async () => {
       const h = harnessWithState(makeState(wordsInAllTiers()));
       for (let i = 0; i < 4; i++) {

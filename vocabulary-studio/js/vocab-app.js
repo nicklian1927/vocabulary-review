@@ -404,12 +404,12 @@ els.learningStrategySelect.addEventListener('change', (e) => {
   }
   const name = app.listStrategies().find((s) => s.strategy_id === id)?.strategy_name || id;
   if (app.activeStrategyId === id) {
-    // 立即生效（涉及隨機階層型）：出題計畫已改變，重新出題
+    // 立即生效（本輪還沒作答，或涉及隨機階層型）：出題計畫已改變，重新出題
     nextQuestion();
     setStatus(`學習策略已切換為「${name}」`);
   } else {
     persist();
-    setStatus(`學習策略將在本輪結束後切換為「${name}」`);
+    setStatus(`本輪已開始作答，學習策略將在本輪結束後切換為「${name}」`);
   }
   renderAll();
 });

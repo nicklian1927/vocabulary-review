@@ -73,7 +73,7 @@ const saved = app.getLearningState();
 | `loadLearningState(state)` | 載入一份學習紀錄取代目前的紀錄；格式不正確時拋錯並保留原資料 | |
 | `getLearningState()` | 目前的學習紀錄 JSON（副本） | |
 | `listStrategies()` | 可選的學習策略 `{ strategy_id, strategy_name, scheduler }[]`，不需要先 init | R-13 |
-| `requestStrategySwitch(strategyId)` | 切換策略（配額策略下一輪生效，涉及 RANDOM_TIER 立即生效） | R-13、R-14 |
+| `requestStrategySwitch(strategyId)` | 切換策略（本輪還沒作答或涉及 RANDOM_TIER 立即生效；配額策略之間且本輪已開始作答則下一輪生效） | R-13、R-14 |
 | `listSortStrategies()` | 可選的排序策略 `{ sort_strategy_id, sort_strategy_name, description }[]`，不需要先 init | |
 | `activeSortStrategyId` | 目前使用的排序策略 | |
 | `switchSortStrategy(sortStrategyId)` | 切換排序策略，立即生效；學習紀錄保留，索引依新策略重建 | |

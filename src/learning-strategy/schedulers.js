@@ -48,6 +48,11 @@ export class QuotaRoundRobinScheduler {
   isCycleEnd() {
     return this.remainingSum() === 0;
   }
+  /** 本輪是否已經開始作答（至少答過一題、且還沒結束） */
+  hasStarted() {
+    const position = this.size - this.remainingSum();
+    return position > 0 && position < this.size;
+  }
   startNewCycle() {
     const q = {};
     for (const t of TIERS) q[String(t)] = this.tierQuotas[String(t)] ?? 0;
@@ -67,6 +72,9 @@ export class RandomTierScheduler {
   }
   onAnswered() {}
   isCycleEnd() {
+    return false;
+  }
+  hasStarted() {
     return false;
   }
   startNewCycle() {}
