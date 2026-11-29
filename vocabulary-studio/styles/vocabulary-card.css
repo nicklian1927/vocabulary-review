@@ -130,3 +130,22 @@
     font-size: 0.82rem;
   }
 }
+
+/* 相關單字：單字＋音標＋詞性（避免同義但詞性不同時混淆） */
+.related-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.related-ipa {
+  color: var(--word-ipa);
+  font-size: 0.86rem;
+}
+
+.related-pos {
+  color: var(--word-pos);
+  font-style: italic;
+  font-size: 0.84rem;
+}

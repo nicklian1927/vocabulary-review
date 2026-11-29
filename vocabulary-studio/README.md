@@ -66,7 +66,7 @@ localStorage 的 key 是單字檔名（省略副檔名），例如 `verb-1-100_p
       "word": "ideal",
       "ipa": "[aɪˈdiəl]",
       "class_type": [{ "pos": "adjective", "meaning_zh": "理想的，完美的" }],
-      "related_words": [],
+      "related_words": [{ "word": "perfect", "ipa": "[ˈpɝfɪkt]", "pos": "adjective", "meaning_zh": "完美的；最適合的" }],
       "collocations": [],
       "short_sentences": [{ "en": "The ideal candidate will have a passion for customer service.", "zh": "理想的人選必須對客戶服務滿懷熱忱。" }]
     },
@@ -86,7 +86,7 @@ localStorage 的 key 是單字檔名（省略副檔名），例如 `verb-1-100_p
 - `words` 的 key（例如 `ideal`）就是學習紀錄的 `word_key`；`nextQuestion()` 回傳的 `record.word_key` 用它從 `words.<key>` 找回單字內容
 - `word`：顯示的單字；未提供時用 key
 - `class_type`：詞性與中文釋義，可以有多個
-- `related_words`：有內容時顯示「相關單字」，可為字串或 `{ word, meaning_zh }`
+- `related_words`：有內容時顯示「相關單字」，每項顯示單字、音標、詞性與中文（中文跟著「預設隱藏中文」）；可為字串或 `{ word, ipa, pos, meaning_zh }`。同義字的詞性可能和主單字不同，所以詞性一定列出；片語（例如 `hand in...`）沒有音標時只顯示詞性
 
 也接受 `words` 為陣列（每項的 `word_key`，沒有時用單字文字）與舊格式 `packs`。
 

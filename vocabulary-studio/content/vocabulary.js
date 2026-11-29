@@ -38,12 +38,18 @@ function normalizeEntry(key, raw) {
         : { en: text(s.en || s.sentence), zh: text(s.zh || s.meaning_zh) },
     )
     .filter((s) => s.en);
-  // related_words：可為字串，或 { word / phrase, meaning_zh / zh }
+  // related_words：可為字串，或 { word / phrase, ipa, pos, meaning_zh / zh }
+  //   保留音標與詞性：同義字可能詞性不同（例：形容詞 ideal 與名詞 ideal），需要一起顯示
   const related_words = (Array.isArray(raw.related_words) ? raw.related_words : [])
     .map((r) =>
       typeof r === 'string'
-        ? { word: text(r), meaning_zh: '' }
-        : { word: text(r.word || r.phrase || r.en), meaning_zh: text(r.meaning_zh || r.zh) },
+        ? { word: text(r), ipa: '', pos: '', meaning_zh: '' }
+        : {
+            word: text(r.word || r.phrase || r.en),
+            ipa: text(r.ipa || r.phonetic),
+            pos: text(r.pos),
+            meaning_zh: text(r.meaning_zh || r.zh),
+          },
     )
     .filter((r) => r.word);
   return {
@@ -259,7 +265,11 @@ function createVocabularyView({ defaults, setStatus, speak, rerender }) {
               (r) => `
             <div class="item-card">
               <div class="item-copy">
-                <div class="item-en">${clickableWordsHtml(r.word)}</div>
+                <div class="related-head">
+                  <span class="item-en">${clickableWordsHtml(r.word)}</span>
+                  ${r.ipa ? `<span class="related-ipa">${escapeHtml(r.ipa)}</span>` : ''}
+                  ${r.pos ? `<span class="related-pos">${escapeHtml(r.pos)}</span>` : ''}
+                </div>
                 ${r.meaning_zh ? `<div class="item-zh ${zhHidden}">${escapeHtml(r.meaning_zh)}</div>` : ''}
               </div>
               <div class="card-controls">
