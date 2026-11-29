@@ -11,6 +11,7 @@
 // ============================================================
 import { VocabularyReview } from '../../src/index.js';
 import { speakText } from './tts.js';
+import { preloadAllForOffline } from './offline-preload.js';
 import {
   buildReviewFilePath,
   downloadJson,
@@ -84,6 +85,7 @@ const els = {
   downloadProgressBtn: document.getElementById('downloadProgressBtn'),
   reloadRecordBtn: document.getElementById('reloadRecordBtn'),
   clearAllRecordsBtn: document.getElementById('clearAllRecordsBtn'),
+  preloadOfflineBtn: document.getElementById('preloadOfflineBtn'),
   toggleHideDetailsBtn: document.getElementById('toggleHideDetailsBtn'),
   toggleImmersionBtn: document.getElementById('toggleImmersionBtn'),
   toggleLogViewBtn: document.getElementById('toggleLogViewBtn'),
@@ -205,7 +207,7 @@ async function reloadLearningRecord() {
 /** 清除全部：清空 localStorage 中所有單字檔的學習紀錄，再重新載入目前單字檔的紀錄 */
 async function clearAllRecords() {
   const ok = window.confirm(
-    '確定要清除瀏覽器中「所有單字檔」的學習紀錄嗎？\n尚未下載的作答紀錄都會遺失，目前的單字檔會從 learning_state 檔（或初始樣板）重新讀取。',
+    '確定要清除瀏覽器中「所有單字檔」的學習紀錄與離線快取嗎？\n尚未下載的作答紀錄都會遺失，目前的單字檔會從 learning_state 檔（或初始樣板）重新讀取。',
   );
   if (!ok) return;
   let count;
@@ -231,6 +233,36 @@ async function clearAllRecords() {
     state.recordStatusText = '學習紀錄未載入';
     renderAll();
     setStatus(err.message, true);
+  }
+}
+
+/** 預載全部（離線用）：所有單字檔與學習紀錄檔存進 localStorage */
+async function preloadOffline() {
+  if (!state.settings) return;
+  els.preloadOfflineBtn.disabled = true;
+  state.metaExpanded = true;
+  syncMetaPanel();
+  try {
+    const r = await preloadAllForOffline(state.settings, (done, total) =>
+      setStatus(`預載中…（${done} / ${total} 個單字檔）`),
+    );
+    // 單字檔清單可能有更新
+    state.availableVocabFiles = r.files;
+    for (const [path, title] of Object.entries(r.titles)) if (title) state.vocabTitles[path] = title;
+    renderVocabFileSelect();
+    const parts = [
+      `已快取 ${r.vocabCached} / ${r.files.length} 個單字檔`,
+      `學習紀錄：新讀入 ${r.recordsLoaded} 份、保留瀏覽器既有 ${r.recordsKept} 份、沒有紀錄檔 ${r.recordsMissing} 份（離線時用初始樣板建立）`,
+    ];
+    if (r.failures.length) {
+      setStatus(`預載完成，但有 ${r.failures.length} 個檔案失敗：${r.failures.join('、')}。${parts.join('；')}`, true);
+    } else {
+      setStatus(`預載完成，可以離線使用。${parts.join('；')}`);
+    }
+  } catch (err) {
+    setStatus(`預載失敗：${err.message}`, true);
+  } finally {
+    els.preloadOfflineBtn.disabled = false;
   }
 }
 
@@ -868,6 +900,7 @@ els.downloadProgressBtn.addEventListener('click', () => {
 
 els.reloadRecordBtn.addEventListener('click', reloadLearningRecord);
 els.clearAllRecordsBtn.addEventListener('click', clearAllRecords);
+els.preloadOfflineBtn.addEventListener('click', preloadOffline);
 
 els.toggleHideDetailsBtn.addEventListener('click', () => {
   state.hideCollocationAndSentenceByDefault = !state.hideCollocationAndSentenceByDefault;

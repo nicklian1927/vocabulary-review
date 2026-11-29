@@ -10,7 +10,7 @@
 // 保存與匯出的紀錄不含 indexes：載入時函式庫會依 words 重新排序
 // ============================================================
 import { looksLikeLearningState } from '../../src/index.js';
-import { fetchWithTimeout, extractFileName } from './vocab-loader.js';
+import { fetchJson, extractFileName } from './vocab-loader.js';
 
 /** 單字檔路徑 → localStorage key（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100 */
 export function storageKeyFor(vocabPath) {
@@ -41,9 +41,7 @@ function readStorage(key) {
 /** 讀取 JSON 檔；不存在、讀取失敗或不是學習紀錄格式（例如舊版的 progress 格式）→ null */
 async function fetchLearningState(url) {
   try {
-    const res = await fetchWithTimeout(url, 4000);
-    if (!res.ok) return null;
-    const json = await res.json();
+    const json = await fetchJson(url, 4000); // 網路失敗時使用離線快取（例如樣板）
     return looksLikeLearningState(json) ? withoutIndexes(json) : null;
   } catch {
     return null;
@@ -59,6 +57,11 @@ export function saveLearningRecord(key, learningState) {
   }
 }
 
+/** 這個單字檔在 localStorage 是否已有學習紀錄 */
+export function hasLearningRecord(key) {
+  return window.localStorage.getItem(key) !== null;
+}
+
 /** 匯出：從 localStorage 取出這個單字檔的學習紀錄；沒有時回傳 null */
 export function exportLearningRecord(key) {
   return readStorage(key);
@@ -69,7 +72,7 @@ export function clearLearningRecord(key) {
   window.localStorage.removeItem(key);
 }
 
-/** 清除全部：清空這個網站的 localStorage（所有單字檔的學習紀錄），回傳清除前的項目數 */
+/** 清除全部：清空這個網站的 localStorage（所有單字檔的學習紀錄與離線快取），回傳清除前的項目數 */
 export function clearAllLearningRecords() {
   const count = window.localStorage.length;
   window.localStorage.clear();

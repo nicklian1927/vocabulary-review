@@ -17,17 +17,75 @@ export function fetchWithTimeout(url, timeoutMs = 4000) {
   });
 }
 
+// ---------- 離線快取（localStorage） ----------
+// 「預載全部（離線用）」會把單字檔清單、單字檔、設定與策略檔存進 localStorage，key = offline-cache:<完整網址>。
+// fetchJson 先讀網路；網路失敗（離線、逾時、HTTP 錯誤）時改用快取。
+
+const OFFLINE_PREFIX = 'offline-cache:';
+
+function offlineKey(url) {
+  return OFFLINE_PREFIX + new URL(url, window.location.href).href;
+}
+
+function readOfflineCache(url) {
+  try {
+    const raw = window.localStorage.getItem(offlineKey(url));
+    return raw === null ? undefined : JSON.parse(raw).data;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeOfflineCache(url, data) {
+  try {
+    window.localStorage.setItem(offlineKey(url), JSON.stringify({ saved_at: new Date().toISOString(), data }));
+  } catch (err) {
+    throw new Error(`無法寫入離線快取（${err.message}），localStorage 空間可能不足`);
+  }
+}
+
+async function fetchJsonFromNetwork(url, timeoutMs) {
+  const res = await fetchWithTimeout(url, timeoutMs);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  try {
+    return await res.json();
+  } catch {
+    throw new Error('不是有效的 JSON');
+  }
+}
+
+/** 讀取 JSON：先讀網路，失敗時改用離線快取；兩者都沒有時拋出網路的錯誤 */
+export async function fetchJson(url, timeoutMs = 4000) {
+  try {
+    return await fetchJsonFromNetwork(url, timeoutMs);
+  } catch (err) {
+    const cached = readOfflineCache(url);
+    if (cached !== undefined) return cached;
+    throw err;
+  }
+}
+
+/** 預載用：只讀網路，成功後存進離線快取 */
+export async function fetchJsonAndCache(url, timeoutMs = 8000) {
+  const data = await fetchJsonFromNetwork(url, timeoutMs);
+  writeOfflineCache(url, data);
+  return data;
+}
+
+/** 只讀網路、不寫快取（預載學習紀錄檔時使用） */
+export const fetchJsonNoCache = fetchJsonFromNetwork;
+
 export function ensureTrailingSlash(url) {
   if (!url) return './';
   return url.endsWith('/') ? url : `${url}/`;
 }
 
 export async function loadSiteConfig(configUrl = './config.json', timeoutMs = 3000) {
-  const res = await fetchWithTimeout(configUrl, timeoutMs);
-  if (!res.ok) {
-    throw new Error(`無法讀取設定檔 ${configUrl}（HTTP ${res.status}）`);
+  try {
+    return await fetchJson(configUrl, timeoutMs);
+  } catch (err) {
+    throw new Error(`無法讀取設定檔 ${configUrl}（${err.message}）`);
   }
-  return res.json();
 }
 
 /** ./dir/verb.json → ./dir/learning_state/verb_learning_state.json */
@@ -136,13 +194,17 @@ export function parseVocabulary(json) {
 
 const vocabularyCache = new Map();
 
-/** 讀取並解析單字檔；同一個檔案只下載一次 */
+/** 讀取並解析單字檔；同一個檔案只下載一次（網路失敗時使用離線快取） */
 export function loadVocabulary(vocabPath) {
   if (!vocabularyCache.has(vocabPath)) {
     const pending = (async () => {
-      const res = await fetchWithTimeout(vocabPath, 8000);
-      if (!res.ok) throw new Error(`讀取 ${vocabPath} 失敗（HTTP ${res.status}）`);
-      return parseVocabulary(await res.json());
+      let json;
+      try {
+        json = await fetchJson(vocabPath, 8000);
+      } catch (err) {
+        throw new Error(`讀取 ${vocabPath} 失敗（${err.message}）`);
+      }
+      return parseVocabulary(json);
     })();
     vocabularyCache.set(vocabPath, pending);
     pending.catch(() => vocabularyCache.delete(vocabPath)); // 失敗時下次重試
@@ -169,9 +231,11 @@ export async function loadStrategyConfigs(entries = DEFAULT_STRATEGIES) {
       out.push(entry);
       continue;
     }
-    const res = await fetchWithTimeout(entry, 3000);
-    if (!res.ok) throw new Error(`讀取策略檔 ${entry} 失敗（HTTP ${res.status}）`);
-    out.push(await res.json());
+    try {
+      out.push(await fetchJson(entry, 3000));
+    } catch (err) {
+      throw new Error(`讀取策略檔 ${entry} 失敗（${err.message}）`);
+    }
   }
   return out;
 }
@@ -251,19 +315,17 @@ export async function loadSiteSettings() {
  * 讀不到或清單為空時拋錯。
  */
 export async function loadVocabFileList({ baseUrl, manifestUrl }) {
-  let res;
+  let data;
   try {
-    res = await fetchWithTimeout(manifestUrl, 4000);
+    data = await fetchJson(manifestUrl, 4000);
   } catch (err) {
     throw new Error(`無法讀取單字檔清單 ${manifestUrl}（${err.message}）`);
   }
-  if (!res.ok) throw new Error(`無法讀取單字檔清單 ${manifestUrl}（HTTP ${res.status}）`);
-  let data;
-  try {
-    data = await res.json();
-  } catch {
-    throw new Error(`單字檔清單 ${manifestUrl} 不是有效的 JSON`);
-  }
+  return parseVocabFileList(data, baseUrl, manifestUrl);
+}
+
+/** manifest 內容 → 單字檔網址清單；清單為空時拋錯 */
+export function parseVocabFileList(data, baseUrl, manifestUrl) {
   const rawList = Array.isArray(data)
     ? data
     : Array.isArray(data?.files)
