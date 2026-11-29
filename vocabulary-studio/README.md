@@ -17,12 +17,13 @@ python3 -m http.server 8000
 | 流程 | 做法 |
 | --- | --- |
 | 載入單字資料 | 讀取 `vocab.baseUrl` 下的 `manifest.json` 取得單字檔清單，再讀取單字檔；格式見下方 |
-| 載入學習紀錄 | 依序：localStorage → `learning_state/<檔名>_review.json` → `template.json`；後兩者讀到後先存進 localStorage 再重新讀取；全部失敗時顯示錯誤 |
+| 載入學習紀錄 | 依序：localStorage → `learning_state/<檔名>_learning_state.json` → `template.json`；後兩者讀到後先存進 localStorage 再重新讀取；全部失敗時顯示錯誤 |
 | 取得題目 | `nextQuestion()`，用 `record.word_key` 到單字檔的 `words.<key>` 取得內容 |
 | 作答 | 滑右 = 答對；看過中文再滑右 = 持平；滑左 = 答錯；「換一題」= 持平 |
 | 紀錄學習紀錄 | 每次出題、作答、切換策略後存進 localStorage；不保存 `indexes`（載入時由函式庫依 words 重新排序） |
 | 本輪進度 | 卡片上方顯示「本輪第 x / N 題・還剩 n 題結算本輪」；隨機階層型不分輪次 |
-| 匯出學習紀錄 | 從 localStorage 取出：「📄 學習紀錄 JSON」顯示，「💾 下載學習紀錄 JSON」下載為 `<檔名>_review.json` |
+| 匯出學習紀錄 | 從 localStorage 取出：「📄 學習紀錄 JSON」顯示，「💾 下載學習紀錄 JSON」下載為 `<檔名>_learning_state.json` |
+| 清除全部紀錄 | 清空 localStorage（所有單字檔的學習紀錄），再重新載入目前單字檔的紀錄 |
 | 重新讀取紀錄 | 移除 localStorage 中這個單字檔的紀錄，重新走一次載入流程 |
 
 localStorage 的 key 是單字檔名（省略副檔名），例如 `verb-1-100_packs.json` → `verb-1-100_packs`，每個單字檔的紀錄各自獨立。

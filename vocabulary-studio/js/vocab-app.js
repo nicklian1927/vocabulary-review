@@ -22,6 +22,7 @@ import {
   loadVocabularyTitle,
 } from './vocab-loader.js';
 import {
+  clearAllLearningRecords,
   clearLearningRecord,
   exportLearningRecord,
   loadLearningRecord,
@@ -82,6 +83,7 @@ const els = {
   metaCollapsibleBody: document.getElementById('metaCollapsibleBody'),
   downloadProgressBtn: document.getElementById('downloadProgressBtn'),
   reloadRecordBtn: document.getElementById('reloadRecordBtn'),
+  clearAllRecordsBtn: document.getElementById('clearAllRecordsBtn'),
   toggleHideDetailsBtn: document.getElementById('toggleHideDetailsBtn'),
   toggleImmersionBtn: document.getElementById('toggleImmersionBtn'),
   toggleLogViewBtn: document.getElementById('toggleLogViewBtn'),
@@ -193,6 +195,38 @@ async function reloadLearningRecord() {
     if (!result) return;
     renderAll();
     setStatus(`已重新讀取學習紀錄：${state.recordStatusText}`);
+  } catch (err) {
+    state.recordStatusText = '學習紀錄未載入';
+    renderAll();
+    setStatus(err.message, true);
+  }
+}
+
+/** 清除全部：清空 localStorage 中所有單字檔的學習紀錄，再重新載入目前單字檔的紀錄 */
+async function clearAllRecords() {
+  const ok = window.confirm(
+    '確定要清除瀏覽器中「所有單字檔」的學習紀錄嗎？\n尚未下載的作答紀錄都會遺失，目前的單字檔會從 learning_state 檔（或初始樣板）重新讀取。',
+  );
+  if (!ok) return;
+  let count;
+  try {
+    count = clearAllLearningRecords();
+  } catch (err) {
+    setStatus(`無法清除 localStorage：${err.message}`, true);
+    return;
+  }
+  state.newEventCount = 0;
+  if (!state.vocabulary) {
+    renderAll();
+    setStatus(`已清除 localStorage 中的 ${count} 筆紀錄`);
+    return;
+  }
+  const token = ++loadToken;
+  try {
+    const result = await loadRecordIntoApp(token);
+    if (!result) return;
+    renderAll();
+    setStatus(`已清除 localStorage 中的 ${count} 筆紀錄；目前單字檔${state.recordStatusText}`);
   } catch (err) {
     state.recordStatusText = '學習紀錄未載入';
     renderAll();
@@ -833,6 +867,7 @@ els.downloadProgressBtn.addEventListener('click', () => {
 });
 
 els.reloadRecordBtn.addEventListener('click', reloadLearningRecord);
+els.clearAllRecordsBtn.addEventListener('click', clearAllRecords);
 
 els.toggleHideDetailsBtn.addEventListener('click', () => {
   state.hideCollocationAndSentenceByDefault = !state.hideCollocationAndSentenceByDefault;

@@ -13,6 +13,7 @@
       <div class="toolbar">
         <button id="toggleMetaPanelBtn" type="button">▾ 展開/收合統計</button>
         <button id="reloadRecordBtn" type="button" title="移除瀏覽器中這個單字檔的紀錄，重新從 learning_state 檔或初始樣板讀取">🔄 重新讀取紀錄</button>
+        <button id="clearAllRecordsBtn" type="button" title="清空瀏覽器 localStorage 中所有單字檔的學習紀錄">🗑 清除全部紀錄</button>
         <button id="downloadProgressBtn" class="primary" type="button">💾 下載學習紀錄 JSON</button>
       </div>
     </div>
@@ -23,7 +24,7 @@
           <label for="vocabFileSelect" style="color: var(--muted);">單字檔：</label>
           <select id="vocabFileSelect" class="vocab-select" aria-label="選擇單字檔案"></select>
           <span>→</span>
-          <code id="reviewPathCode">./verb-1-100_packs_review.json</code>
+          <code id="reviewPathCode">./verb-1-100_packs_learning_state.json</code>
           <span id="reviewAutoStatus">（載入中）</span>
           <span id="unsavedRecordBadge" class="unsaved-badge clean">無新紀錄</span>
         </div>

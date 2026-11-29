@@ -4,7 +4,7 @@
 // 每個單字檔一份紀錄，localStorage 的 key = 單字檔名（省略副檔名），切換單字檔時互不影響。
 // 載入順序：
 //   1. localStorage 有資料 → 使用它
-//   2. 沒有 → 讀取 learning_state/<檔名>_review.json，存進 localStorage 後重新走一次 1
+//   2. 沒有 → 讀取 learning_state/<檔名>_learning_state.json，存進 localStorage 後重新走一次 1
 //   3. 也沒有 → 讀取 template.json，存進 localStorage 後重新走一次 1
 //   4. 以上都失敗 → 拋出錯誤
 // 保存與匯出的紀錄不含 indexes：載入時函式庫會依 words 重新排序
@@ -67,6 +67,13 @@ export function exportLearningRecord(key) {
 /** 重新讀取：移除 localStorage 的紀錄（之後再呼叫 loadLearningRecord 就會從 learning_state 檔或樣板重新載入） */
 export function clearLearningRecord(key) {
   window.localStorage.removeItem(key);
+}
+
+/** 清除全部：清空這個網站的 localStorage（所有單字檔的學習紀錄），回傳清除前的項目數 */
+export function clearAllLearningRecords() {
+  const count = window.localStorage.length;
+  window.localStorage.clear();
+  return count;
 }
 
 /**

@@ -30,12 +30,12 @@ export async function loadSiteConfig(configUrl = './config.json', timeoutMs = 30
   return res.json();
 }
 
-/** ./dir/verb.json → ./dir/review/verb_review.json */
+/** ./dir/verb.json → ./dir/learning_state/verb_learning_state.json */
 export function buildReviewFilePath(vocabPath, reviewFolder = DEFAULT_REVIEW_FOLDER) {
   const clean = String(vocabPath || '').trim();
   const queryIdx = clean.indexOf('?');
   const base = queryIdx >= 0 ? clean.slice(0, queryIdx) : clean;
-  const reviewName = /\.json$/i.test(base) ? base.replace(/\.json$/i, '_review.json') : `${base}_review.json`;
+  const reviewName = /\.json$/i.test(base) ? base.replace(/\.json$/i, '_learning_state.json') : `${base}_learning_state.json`;
   const lastSlash = reviewName.lastIndexOf('/');
   if (lastSlash >= 0) {
     const dir = reviewName.slice(0, lastSlash);
@@ -48,7 +48,7 @@ export function buildReviewFilePath(vocabPath, reviewFolder = DEFAULT_REVIEW_FOL
 export function extractFileName(filePath) {
   const clean = String(filePath || '').split('?')[0];
   const parts = clean.split('/');
-  return parts[parts.length - 1] || 'review.json';
+  return parts[parts.length - 1] || 'learning_state.json';
 }
 
 // ---------- 單字檔 ----------
@@ -202,7 +202,7 @@ function resolveFileUrl(baseUrl, entry) {
   return `${ensureTrailingSlash(baseUrl)}${raw}`;
 }
 
-const isVocabFile = (p) => p && p.toLowerCase().endsWith('.json') && !p.toLowerCase().endsWith('_review.json');
+const isVocabFile = (p) => p && p.toLowerCase().endsWith('.json') && !/_(review|learning_state)\.json$/i.test(p);
 
 /**
  * 讀取 config.json。
