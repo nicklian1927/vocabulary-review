@@ -417,7 +417,9 @@ export const vocabularyContent = {
   theme: 'vocabulary',
   title: '單字表複習表 Studio',
   documentTitle: '單字表複習表 Studio — 單字聚焦精簡版',
-  labels: { item: '單字', file: '單字檔' },
+  labels: { topic: '單字', item: '單字', file: '單字檔' },
+  // 分類之前的 localStorage 資料（沒有前綴的學習紀錄、offline-cache:*）都屬於單字頁面，啟動時搬進 studio:vocabulary:*
+  migrateLegacyStorage: true,
   speechLang: 'en-US',
   parse: parseVocabulary,
   itemText: (entry, key) => entry?.word || key,

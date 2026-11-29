@@ -1,7 +1,8 @@
 // ============================================================
 // 學習紀錄的保存與載入（介面端負責；函式庫只在記憶體處理學習紀錄）
 //
-// 每個內容檔（單字檔等）一份紀錄，localStorage 的 key = 檔名（省略副檔名），切換檔案時互不影響。
+// 每個內容檔（單字檔等）一份紀錄，切換檔案時互不影響。
+// localStorage 的 key = studio:<主題>:record:<檔名（省略副檔名）>（見 storage.js），不同學習主題互不影響。
 // 載入順序：
 //   1. localStorage 有資料 → 使用它
 //   2. 沒有 → 讀取 learning_state/<檔名>_learning_state.json，存進 localStorage 後重新走一次 1
@@ -11,8 +12,11 @@
 // ============================================================
 import { looksLikeLearningState } from '../../src/index.js';
 import { extractFileName, fetchJson } from './fetch.js';
+import { clearNamespace, getItem, removeItem, setItem, storageKey, STORAGE_KINDS } from './storage.js';
 
-/** 內容檔路徑 → localStorage key（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100 */
+const RECORD = STORAGE_KINDS.record;
+
+/** 內容檔路徑 → 紀錄名稱（檔名、省略副檔名）：./a/verb-1-100.json → verb-1-100；完整 key 見 recordStorageKey() */
 export function storageKeyFor(contentPath) {
   return extractFileName(contentPath).replace(/\.json$/i, '');
 }
@@ -23,17 +27,22 @@ function withoutIndexes(learningState) {
   return rest;
 }
 
+/** 紀錄名稱 → 完整的 localStorage key（顯示用） */
+export function recordStorageKey(key) {
+  return storageKey(RECORD, key);
+}
+
 function readStorage(key) {
-  const raw = window.localStorage.getItem(key);
+  const raw = getItem(RECORD, key);
   if (raw === null) return null;
   let parsed;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error(`localStorage 中「${key}」的學習紀錄不是有效的 JSON，可按「重新讀取紀錄」清除後重新載入`);
+    throw new Error(`localStorage 中「${recordStorageKey(key)}」的學習紀錄不是有效的 JSON，可按「重新讀取紀錄」清除後重新載入`);
   }
   if (!looksLikeLearningState(parsed)) {
-    throw new Error(`localStorage 中「${key}」的學習紀錄格式不正確，可按「重新讀取紀錄」清除後重新載入`);
+    throw new Error(`localStorage 中「${recordStorageKey(key)}」的學習紀錄格式不正確，可按「重新讀取紀錄」清除後重新載入`);
   }
   return withoutIndexes(parsed);
 }
@@ -51,32 +60,30 @@ async function fetchLearningState(url) {
 /** 寫入 localStorage；空間不足等錯誤會拋出 */
 export function saveLearningRecord(key, learningState) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(withoutIndexes(learningState)));
+    setItem(RECORD, key, JSON.stringify(withoutIndexes(learningState)));
   } catch (err) {
-    throw new Error(`無法寫入 localStorage「${key}」：${err.message}`);
+    throw new Error(`無法寫入 localStorage「${recordStorageKey(key)}」：${err.message}`);
   }
 }
 
-/** 這個單字檔在 localStorage 是否已有學習紀錄 */
+/** 這個檔案在 localStorage 是否已有學習紀錄 */
 export function hasLearningRecord(key) {
-  return window.localStorage.getItem(key) !== null;
+  return getItem(RECORD, key) !== null;
 }
 
-/** 匯出：從 localStorage 取出這個單字檔的學習紀錄；沒有時回傳 null */
+/** 匯出：從 localStorage 取出這個檔案的學習紀錄；沒有時回傳 null */
 export function exportLearningRecord(key) {
   return readStorage(key);
 }
 
 /** 重新讀取：移除 localStorage 的紀錄（之後再呼叫 loadLearningRecord 就會從 learning_state 檔或樣板重新載入） */
 export function clearLearningRecord(key) {
-  window.localStorage.removeItem(key);
+  removeItem(RECORD, key);
 }
 
-/** 清除全部：清空這個網站的 localStorage（所有單字檔的學習紀錄與離線快取），回傳清除前的項目數 */
+/** 清除全部：只清除目前學習主題的 localStorage（學習紀錄與離線快取），回傳清除的項目數；其他主題不受影響 */
 export function clearAllLearningRecords() {
-  const count = window.localStorage.length;
-  window.localStorage.clear();
-  return count;
+  return clearNamespace();
 }
 
 /**

@@ -11,7 +11,10 @@
 // ============================================================
 import { downloadJson, extractFileName } from '../core/fetch.js';
 import { loadContentFile, loadContentTitle } from '../core/content-loader.js';
+import { looksLikeLearningState } from '../../src/index.js';
+import { recordStorageKey } from '../core/learning-record.js';
 import { preloadAllForOffline } from '../core/offline-preload.js';
+import { configureStorage, migrateLegacyKeys, namespacePrefix } from '../core/storage.js';
 import { ReviewSession, TIERS } from '../core/review-session.js';
 import {
   buildRecordFilePath,
@@ -30,8 +33,8 @@ const SOURCE_LABELS = {
   template: '已從初始樣板建立',
 };
 
-function shellHtml(content) {
-  const { file } = content.labels;
+function shellHtml(content, labels) {
+  const { file, topic } = labels;
   return `
   <div class="container">
     <header class="header">
@@ -40,7 +43,7 @@ function shellHtml(content) {
         <button data-el="toggleMetaPanelBtn" type="button">▾ 展開/收合統計</button>
         <button data-el="reloadRecordBtn" type="button" title="移除瀏覽器中這個${file}的紀錄，重新從 learning_state 檔或初始樣板讀取">🔄 重新讀取紀錄</button>
         <button data-el="preloadOfflineBtn" type="button" title="把所有${file}與學習紀錄檔讀進瀏覽器 localStorage，之後沒有網路也能使用">📥 預載全部（離線用）</button>
-        <button data-el="clearAllRecordsBtn" type="button" title="清空瀏覽器 localStorage 中所有${file}的學習紀錄與離線快取">🗑 清除全部紀錄</button>
+        <button data-el="clearAllRecordsBtn" type="button" title="只清除「${escapeHtml(topic)}」主題在 localStorage 的學習紀錄與離線快取（studio:${escapeHtml(content.id)}:*），其他學習主題不受影響">🗑 清除全部${escapeHtml(topic)}紀錄</button>
         <button data-el="downloadRecordBtn" class="primary" type="button">💾 下載學習紀錄 JSON</button>
       </div>
     </header>
@@ -91,10 +94,13 @@ function shellHtml(content) {
  * @param {string} [options.configUrl] 頁面設定，預設 ./config.json
  */
 export async function createStudio({ content, root = document.body, configUrl = './config.json' }) {
-  const { labels } = content;
+  const labels = { topic: content.id, item: '項目', file: '檔案', ...content.labels };
+  // localStorage 依主題分類（studio:<content.id>:…），必須在讀取任何資料前設定
+  configureStorage(content.id);
+  const migrated = content.migrateLegacyStorage ? migrateLegacyKeys(looksLikeLearningState) : 0;
   document.title = content.documentTitle || content.title;
   document.body.dataset.theme = content.theme || content.id;
-  root.innerHTML = shellHtml(content);
+  root.innerHTML = shellHtml(content, labels);
   const els = Object.fromEntries([...root.querySelectorAll('[data-el]')].map((el) => [el.dataset.el, el]));
 
   /** @type {ReviewSession | null} */
@@ -208,17 +214,17 @@ export async function createStudio({ content, root = document.body, configUrl = 
   async function reloadLearningRecord() {
     if (!state.data) return;
     const ok = window.confirm(
-      `確定要移除瀏覽器中「${session.recordKey}」的學習紀錄，並從 learning_state 檔（或初始樣板）重新讀取嗎？\n尚未下載的作答紀錄會遺失。`,
+      `確定要移除瀏覽器中「${recordStorageKey(session.recordKey)}」的學習紀錄，並從 learning_state 檔（或初始樣板）重新讀取嗎？\n尚未下載的作答紀錄會遺失。`,
     );
     if (!ok) return;
     session.clearRecord();
     await reloadCurrentRecord(() => `已重新讀取學習紀錄：${state.recordStatusText}`);
   }
 
-  /** 清除全部：清空 localStorage 中所有檔案的學習紀錄與離線快取，再重新載入目前檔案的紀錄 */
+  /** 清除全部：只清除目前主題在 localStorage 的學習紀錄與離線快取，再重新載入目前檔案的紀錄 */
   async function clearAllRecords() {
     const ok = window.confirm(
-      `確定要清除瀏覽器中「所有${labels.file}」的學習紀錄與離線快取嗎？\n尚未下載的作答紀錄都會遺失，目前的${labels.file}會從 learning_state 檔（或初始樣板）重新讀取。`,
+      `確定要清除瀏覽器中「${labels.topic}」主題的所有學習紀錄與離線快取嗎？（${namespacePrefix()}*）\n其他學習主題不受影響。\n尚未下載的作答紀錄都會遺失，目前的${labels.file}會從 learning_state 檔（或初始樣板）重新讀取。`,
     );
     if (!ok) return;
     let count;
@@ -230,11 +236,11 @@ export async function createStudio({ content, root = document.body, configUrl = 
     }
     if (!state.data) {
       renderAll();
-      setStatus(`已清除 localStorage 中的 ${count} 筆紀錄`);
+      setStatus(`已清除「${labels.topic}」主題在 localStorage 的 ${count} 筆資料`);
       return;
     }
     await reloadCurrentRecord(
-      () => `已清除 localStorage 中的 ${count} 筆紀錄；目前${labels.file}${state.recordStatusText}`,
+      () => `已清除「${labels.topic}」主題在 localStorage 的 ${count} 筆資料；目前${labels.file}${state.recordStatusText}`,
     );
   }
 
@@ -325,7 +331,7 @@ export async function createStudio({ content, root = document.body, configUrl = 
   function renderHeaderInfo() {
     renderFileSelect();
     els.recordPathCode.textContent = session?.recordKey
-      ? `localStorage「${session.recordKey}」／${state.recordPath}`
+      ? `localStorage「${recordStorageKey(session.recordKey)}」／${state.recordPath}`
       : state.recordPath;
     els.recordStatus.textContent = `（${state.recordStatusText}）`;
     const pending = session?.newEventCount ?? 0;
@@ -554,6 +560,7 @@ export async function createStudio({ content, root = document.body, configUrl = 
   // ---------- 啟動 ----------
 
   syncMetaPanel();
+  if (migrated) setStatus(`已把舊版的 ${migrated} 筆 localStorage 資料歸類到「${labels.topic}」主題（${namespacePrefix()}*）`);
   try {
     state.settings = await loadSiteSettings(configUrl);
   } catch (err) {

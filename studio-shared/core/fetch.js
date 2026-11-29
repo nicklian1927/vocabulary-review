@@ -1,11 +1,11 @@
 // ============================================================
 // 讀取 JSON（含離線快取）與檔案工具
 //
-// 離線快取：「預載全部（離線用）」會把需要的檔案存進 localStorage，key = offline-cache:<完整網址>。
+// 離線快取：「預載全部（離線用）」會把需要的檔案存進 localStorage，key = studio:<主題>:offline:<完整網址>。
 // fetchJson 先讀網路；網路失敗（離線、逾時、HTTP 錯誤）時改用快取。
 // ============================================================
 
-const OFFLINE_PREFIX = 'offline-cache:';
+import { getItem, setItem, STORAGE_KINDS } from './storage.js';
 
 export function fetchWithTimeout(url, timeoutMs = 4000) {
   const controller = new AbortController();
@@ -15,13 +15,11 @@ export function fetchWithTimeout(url, timeoutMs = 4000) {
   });
 }
 
-function offlineKey(url) {
-  return OFFLINE_PREFIX + new URL(url, window.location.href).href;
-}
+const absoluteUrl = (url) => new URL(url, window.location.href).href;
 
 function readOfflineCache(url) {
   try {
-    const raw = window.localStorage.getItem(offlineKey(url));
+    const raw = getItem(STORAGE_KINDS.offline, absoluteUrl(url));
     return raw === null ? undefined : JSON.parse(raw).data;
   } catch {
     return undefined;
@@ -30,7 +28,7 @@ function readOfflineCache(url) {
 
 function writeOfflineCache(url, data) {
   try {
-    window.localStorage.setItem(offlineKey(url), JSON.stringify({ saved_at: new Date().toISOString(), data }));
+    setItem(STORAGE_KINDS.offline, absoluteUrl(url), JSON.stringify({ saved_at: new Date().toISOString(), data }));
   } catch (err) {
     throw new Error(`無法寫入離線快取（${err.message}），localStorage 空間可能不足`);
   }

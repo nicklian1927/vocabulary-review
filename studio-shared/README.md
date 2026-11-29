@@ -5,7 +5,8 @@
 ```
 studio-shared/
   core/                     與畫面無關的流程
-    fetch.js                讀取 JSON、離線快取（offline-cache:<網址>）、下載
+    storage.js              依學習主題分類的 localStorage（studio:<主題>:record|offline:…）、清除目前主題
+    fetch.js                讀取 JSON、離線快取（studio:<主題>:offline:<網址>）、下載
     site-config.js          頁面 config.json、manifest 檔案清單、策略檔、學習紀錄檔路徑
     content-loader.js       讀取內容檔並交給內容模組的 parse()（同一檔案只下載一次）
     learning-record.js      學習紀錄的 localStorage 保存 / 載入 / 匯出 / 清除
@@ -47,11 +48,11 @@ createStudio({ content: grammarContent, root: document.getElementById('app') });
 
 ```js
 export const grammarContent = {
-  id: 'grammar',
+  id: 'grammar',                       // 也是 localStorage 的主題：studio:grammar:*（上線後不要更改）
   theme: 'grammar',                    // <body data-theme="…">，對應 theme.css 的選擇器
   title: '文法複習 Studio',            // 頁首標題
   documentTitle: '文法複習 Studio',    // 瀏覽器分頁標題（可省略）
-  labels: { item: '句型', file: '文法檔' }, // 畫面文字用的名稱
+  labels: { topic: '文法', item: '句型', file: '文法檔' }, // 畫面文字用的名稱；topic 用於「清除全部文法紀錄」
   speechLang: 'en-US',                 // 發音語言（可省略）
 
   /** 解析內容檔：items 的 key 就是學習紀錄的 word_key */
@@ -79,6 +80,20 @@ export const grammarContent = {
   },
 };
 ```
+
+## localStorage 依主題分類
+
+每個內容模組的 `id` 就是 localStorage 的主題，`createStudio()` 啟動時呼叫 `configureStorage(content.id)`：
+
+| key | 內容 |
+| --- | --- |
+| `studio:<id>:record:<檔名>` | 學習紀錄 |
+| `studio:<id>:offline:<網址>` | 離線快取 |
+
+- 「🗑 清除全部<主題>紀錄」只移除 `studio:<id>:*`，其他學習主題與其他資料不受影響（不使用 `localStorage.clear()`）。
+- 共用框架的程式一律透過 `core/storage.js` 讀寫 localStorage，不直接使用 `window.localStorage`。
+- `id` 決定資料存放的位置，**上線後不要更改**；新主題請用新的 `id`。
+- `migrateLegacyStorage: true` 只給單字頁面使用：把分類之前的舊資料搬進 `studio:vocabulary:*`。新主題不需要設定。
 
 ## 主題與樣式
 
