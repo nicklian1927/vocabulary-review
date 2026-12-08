@@ -7,8 +7,6 @@
 //   題目區：    卡片外框（Tier、本輪進度）、滑動、作答按鈕、鍵盤
 //               （內容模組設定 customActions 時，作答按鈕與滑動由內容模組自己處理，透過 ctx.answer() 交回結果）
 //   分區：      內容模組的 parse() 回傳 sections 時（例如多益的 Part 1～4），顯示分區選單，每個分區各自一份學習紀錄
-//   自訂題目區：內容模組的 view.stage.active() 為 true 時（例如單字聽寫），題目區整個交給內容模組，
-//               不使用學習策略出題，只沿用檔案 / 分區選單、離線保存與清除紀錄
 //
 // 學習內容（單字、文法…）由「內容模組」提供：解析內容檔、卡片內容、內容專屬的開關與按鍵。
 // 內容模組的介面見 studio-shared/README.md。
@@ -16,7 +14,7 @@
 import { downloadJson, extractFileName } from '../core/fetch.js';
 import { loadContentFile, loadContentTitle } from '../core/content-loader.js';
 import { looksLikeLearningState } from '../../src/index.js';
-import { recordStorageKey, storageKeyFor } from '../core/learning-record.js';
+import { recordStorageKey } from '../core/learning-record.js';
 import { preloadAllForOffline } from '../core/offline-preload.js';
 import { configureStorage, migrateLegacyKeys, namespacePrefix } from '../core/storage.js';
 import { ReviewSession, TIERS } from '../core/review-session.js';
@@ -155,22 +153,6 @@ export async function createStudio({ content, root = document.body, configUrl = 
     return { key, entry: state.data?.items[key] ?? null };
   };
   const itemText = (key) => content.itemText?.(state.data?.items[key], key) ?? key;
-  /** 內容模組接手題目區（view.stage）的時候 */
-  const stageActive = () => !!(state.data && view?.stage?.active());
-  /** 交給 view.stage 的目前範圍：檔案 + 分區 */
-  const stageScope = () => {
-    const section = sections().find((s) => s.id === state.section);
-    return {
-      key: storageKeyFor(state.path, state.section), // 例：verb-1-100、toeic-1__part1
-      path: state.path,
-      section: state.section,
-      title: [state.titles[state.path] || state.data.title || extractFileName(state.path), section?.label]
-        .filter(Boolean)
-        .join('・'),
-      items: state.data.items,
-      itemKeys: currentItemKeys().filter((k) => state.data.items[k]),
-    };
-  };
 
   // ---------- 載入 ----------
 
@@ -276,7 +258,6 @@ export async function createStudio({ content, root = document.body, configUrl = 
     let count;
     try {
       count = session.clearAllRecords();
-      view.stage?.onStorageCleared?.(); // 自訂題目區在記憶體中的資料也一併清除
     } catch (err) {
       setStatus(`無法清除 localStorage：${err.message}`, true);
       return;
@@ -485,10 +466,6 @@ export async function createStudio({ content, root = document.body, configUrl = 
   }
 
   function renderCard() {
-    if (stageActive()) {
-      view.stage.render(els.stageArena, stageScope());
-      return;
-    }
     if (!state.data || !ready()) {
       renderEmptyState(
         state.recordStatusText === '載入中' ? '載入中…' : `尚未載入${labels.file}`,
@@ -642,10 +619,6 @@ export async function createStudio({ content, root = document.body, configUrl = 
 
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-    if (stageActive()) {
-      view.stage.onKey?.(e);
-      return;
-    }
     const current = currentEntry();
     if (!current) return;
     if (view.onKey?.(e, current.entry, current.key)) return; // 內容模組自己的按鍵

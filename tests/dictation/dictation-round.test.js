@@ -3,11 +3,12 @@ import {
   advance,
   buildQueue,
   createDictation,
+  cumulativeSummary,
   currentKey,
   isCorrectAnswer,
   isUsableState,
   markMiss,
-  markPass,
+  nextPlan,
   nextRound,
   progress,
 } from "../../vocabulary-dictation/core/dictation-round.js";
@@ -31,13 +32,14 @@ function playRound(state, wrongOnce = [], random = seeded(7)) {
     if (wrongOnce.includes(key) && !missed.has(key)) {
       missed.add(key);
       markMiss(state);
-    } else {
-      markPass(state);
     }
     advance(state, random);
   }
   return seen;
 }
+
+const countIn = (queue, keys) =>
+  Object.fromEntries(keys.map((k) => [k, queue.filter((q) => q === k).length]));
 
 describe("dictation round", () => {
   const keys = ["apple", "banana", "cherry", "date", "elder"];
@@ -49,27 +51,30 @@ describe("dictation round", () => {
     expect(state.phase).toBe("testing");
   });
 
-  it("all correct on first round → complete", () => {
+  it("round ends with a summary; all correct still allows the next round", () => {
     const state = createDictation(keys, seeded(3));
     playRound(state);
-    expect(state.phase).toBe("complete");
+    expect(state.phase).toBe("summary");
     expect(state.history[0]).toMatchObject({
       round: 1,
       total: 5,
       cards: 5,
       wrong: [],
     });
+    nextRound(state, seeded(1));
+    expect(state.round).toBe(2);
+    expect([...state.queue].sort()).toEqual(keys);
   });
 
   it("a missed word is retested later in the same round", () => {
     const state = createDictation(keys, seeded(3));
     const seen = playRound(state, ["cherry"]);
     expect(seen.filter((k) => k === "cherry")).toHaveLength(2);
-    expect(seen.length).toBe(6);
-    expect(state.phase).toBe("summary");
-    const r = state.history[0];
-    expect(r.wrong).toEqual([{ key: "cherry", errors: 1 }]);
-    expect(r.correct).toHaveLength(4);
+    expect(state.history[0]).toMatchObject({
+      cards: 6,
+      wrong: [{ key: "cherry", errors: 1 }],
+    });
+    expect(state.history[0].correct).toHaveLength(4);
   });
 
   it("retest is placed with at least 2 cards in between when possible", () => {
@@ -78,8 +83,7 @@ describe("dictation round", () => {
       const key = currentKey(state);
       markMiss(state);
       advance(state, seeded(seed + 100));
-      const at = state.queue.indexOf(key, 1);
-      expect(at).toBeGreaterThanOrEqual(3);
+      expect(state.queue.indexOf(key, 1)).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -91,40 +95,75 @@ describe("dictation round", () => {
     expect(state.stats[key].errors).toBe(1);
   });
 
-  it("next round: wrong words appear more often, until all correct", () => {
+  it("missed words repeat: more next round, then reinforced until a 2-round streak", () => {
     const state = createDictation(keys, seeded(3));
     playRound(state, ["banana", "date"]);
-    expect(state.phase).toBe("summary");
+    expect(nextPlan(state).banana).toEqual({ count: 2, reason: "wrong" });
     nextRound(state, seeded(9));
-    expect(state.round).toBe(2);
-    const counts = Object.fromEntries(
-      keys.map((k) => [k, state.queue.filter((q) => q === k).length]),
-    );
-    expect(counts).toEqual({
+    expect(countIn(state.queue, keys)).toEqual({
       apple: 1,
       banana: 2,
       cherry: 1,
       date: 2,
       elder: 1,
     });
-    playRound(state);
-    expect(state.phase).toBe("complete");
-    expect(state.history).toHaveLength(2);
+
+    playRound(state); // 第 2 輪全對：banana / date 連續 1 輪，還在複習中
+    expect(nextPlan(state).banana).toEqual({ count: 2, reason: "reinforce" });
+    nextRound(state, seeded(10));
+    expect(countIn(state.queue, keys)).toEqual({
+      apple: 1,
+      banana: 2,
+      cherry: 1,
+      date: 2,
+      elder: 1,
+    });
+
+    playRound(state); // 第 3 輪全對：連續 2 輪，恢復 1 次
+    nextRound(state, seeded(11));
+    expect(countIn(state.queue, keys)).toEqual({
+      apple: 1,
+      banana: 1,
+      cherry: 1,
+      date: 1,
+      elder: 1,
+    });
   });
 
   it("repeated misses within a round raise the next-round count (capped)", () => {
     const state = createDictation(["a", "b"], seeded(3));
-    // a 連續錯 5 次
     let guard = 0;
     while (state.phase === "testing" && guard++ < 50) {
-      const key = currentKey(state);
-      if (key === "a" && state.stats.a.errors < 5) markMiss(state);
-      else markPass(state);
+      if (currentKey(state) === "a" && state.stats.a.errors < 5)
+        markMiss(state);
       advance(state, seeded(guard));
     }
     expect(state.stats.a.errors).toBe(5);
     nextRound(state, seeded(1));
     expect(state.queue.filter((k) => k === "a")).toHaveLength(3);
+  });
+
+  it("accumulates results across rounds", () => {
+    const state = createDictation(keys, seeded(3));
+    playRound(state, ["banana"]);
+    nextRound(state, seeded(2));
+    playRound(state, ["banana", "cherry"]);
+    const c = cumulativeSummary(state);
+    expect(c.rounds).toBe(2);
+    expect(c.cards).toBe(6 + 8); // 第 1 輪 5+1 張；第 2 輪 6 張（banana×2）+ 2 張重測
+    expect(c.firstTryRate).toBeCloseTo(7 / 10);
+    const banana = c.words.find((w) => w.key === "banana");
+    expect(banana).toMatchObject({
+      rounds: 2,
+      missedRounds: 2,
+      streak: 0,
+      status: "learning",
+    });
+    expect(c.words[0].key).toBe("banana"); // 最需要加強的排前面
+    expect(c.words.find((w) => w.key === "apple")).toMatchObject({
+      status: "perfect",
+      firstTryRate: 1,
+    });
   });
 
   it("progress grows when a card is requeued", () => {
@@ -146,6 +185,7 @@ describe("dictation round", () => {
     const state = JSON.parse(JSON.stringify(createDictation(keys)));
     expect(isUsableState(state, [...keys].reverse())).toBe(true);
     expect(isUsableState(state, keys.slice(1))).toBe(false);
+    expect(isUsableState({ ...state, version: 1 }, keys)).toBe(false);
     expect(isUsableState(null, keys)).toBe(false);
   });
 });

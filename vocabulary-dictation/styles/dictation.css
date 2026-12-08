@@ -1,5 +1,5 @@
 /* ============================================================
-   輸入學習模式（單字聽寫）的卡片：簡單的卡牌，只用 token 變數
+   單字聽寫的卡片：簡單的卡牌，只用 token 變數
    ============================================================ */
 .dict-card {
   width: 100%;
@@ -236,4 +236,112 @@ button.dict-chip {
   .dict-input {
     font-size: 1.15rem;
   }
+}
+
+/* ---------- 單字資訊（取自 vocabulary-studio 的卡片樣式） ---------- */
+.word-ipa {
+  color: var(--word-ipa);
+  font-size: 1rem;
+}
+
+.word-pos {
+  color: var(--word-pos);
+  font-style: italic;
+  font-size: 0.95rem;
+}
+
+.related-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.related-ipa {
+  color: var(--word-ipa);
+  font-size: 0.86rem;
+}
+
+button.dict-chip.learning {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+  color: var(--warn-text);
+}
+
+/* ---------- 累計成績 ---------- */
+.dict-cumulative {
+  width: 100%;
+  max-width: var(--stage-max-width);
+  margin-top: 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dict-cumulative > summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.dict-cumulative[open] > summary {
+  margin-bottom: 10px;
+}
+
+.dict-cumulative .section-title {
+  margin: 10px 0 6px;
+}
+
+.dict-table-wrap {
+  overflow-x: auto;
+  margin-top: 10px;
+}
+
+.dict-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.dict-table th,
+.dict-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-soft);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.dict-table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.dict-table td:first-child,
+.dict-table th:first-child,
+.dict-table td.dict-zh,
+.dict-table th:nth-child(2) {
+  text-align: left;
+}
+
+.dict-table td.dict-zh {
+  white-space: normal;
+  color: var(--text-soft);
+  min-width: 120px;
+}
+
+button.dict-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button.dict-link:hover {
+  text-decoration: underline;
 }

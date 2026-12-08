@@ -1,44 +1,50 @@
 // ============================================================
-// 輸入學習模式（單字聽寫）：接手共用框架的題目區（view.stage，見 studio-shared/README.md）
+// 單字聽寫的題目區：卡牌、輸入、翻卡、本輪結果、累計成績
 //
 //   聽單字發音 → 輸入單字 → 檢查
 //     - 答對：翻開卡片確認，自動換下一張
 //     - 輸入錯誤：可以再試，但本輪這個字算答錯，本輪稍後會再測一次
 //     - 翻卡：看答案，同樣算答錯、本輪稍後再測一次
-//   一輪結束 → 總整理；下一輪答錯的字多出現幾次，直到某一輪全部答對
+//   一輪結束 → 本輪結果 + 累計成績；下一輪錯過的字會重複出現（規則見 core/dictation-round.js）
 //
-// 輪次與結果存在 localStorage：studio:<主題>:dictation:<檔名>（每個單字檔 / 分區各一份）
+// 紀錄存在 localStorage：studio:<主題>:dictation:<檔名>（每個單字檔一份）
 // ============================================================
-import { getItem, removeItem, setItem, storageKey, STORAGE_KINDS } from '../../studio-shared/core/storage.js';
+import { getItem, removeItem, setItem, storageKey } from '../../studio-shared/core/storage.js';
 import { escapeHtml, onTapInsideCard } from '../../studio-shared/ui/dom.js';
 import {
   advance,
   createDictation,
+  cumulativeSummary,
   currentKey,
   isCorrectAnswer,
   isUsableState,
   markMiss,
-  markPass,
+  MASTER_STREAK,
+  nextPlan,
   nextRound,
-  nextWeights,
   progress,
 } from '../core/dictation-round.js';
 
-const KIND = STORAGE_KINDS.dictation;
-const MODE_PREF = 'dictation-mode';
+export const DICTATION_KIND = 'dictation';
 const AUTO_NEXT_MS = 800;
 
-const percent = (n, total) => (total ? Math.round((n / total) * 100) : 0);
+const percent = (ratio) => (ratio === null || ratio === undefined ? '—' : `${Math.round(ratio * 100)}%`);
+const STATUS_LABELS = {
+  new: { text: '未測', cls: 'muted' },
+  perfect: { text: '全對', cls: 'cycle' },
+  mastered: { text: '已熟練', cls: 'cycle' },
+  learning: { text: '複習中', cls: 'unsaved' },
+};
 
 /**
  * @param {{ defaults: object, setStatus: Function, speak: Function, stopSpeaking: Function }} ctx
  */
 export function createDictationStage({ defaults, setStatus, speak, stopSpeaking }) {
   const ui = {
-    enabled: readPref() ?? defaults.dictationMode === true,
     showHint: defaults.dictationMeaningHint === true, // 卡片正面顯示中文提示
+    showCumulative: false, // 作答中是否展開累計成績
   };
-  let scope = null; // 共用框架交來的 { key, title, items, itemKeys }
+  let scope = null; // { key, title, items, itemKeys }
   let state = null; // dictation-round.js 的狀態
   let arena = null;
   let card = freshCard();
@@ -49,54 +55,43 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
     return { input: '', solved: false, flipped: false, lastWrong: '', shake: false };
   }
 
-  function readPref() {
-    const v = getItem('pref', MODE_PREF);
-    return v === null ? null : v === '1';
-  }
-
   // ---------- 保存 ----------
 
   function save() {
     if (!scope || !state) return;
     try {
-      setItem(KIND, scope.key, JSON.stringify(state));
+      setItem(DICTATION_KIND, scope.key, JSON.stringify(state));
     } catch (err) {
-      setStatus(`無法寫入 localStorage「${storageKey(KIND, scope.key)}」：${err.message}`, true);
+      setStatus(`無法寫入 localStorage「${storageKey(DICTATION_KIND, scope.key)}」：${err.message}`, true);
     }
   }
 
+  /** 從 localStorage 讀取；沒有、格式不符或單字有增減時重新開始。回傳來源說明 */
   function loadState() {
     let stored = null;
     try {
-      stored = JSON.parse(getItem(KIND, scope.key) ?? 'null');
+      stored = JSON.parse(getItem(DICTATION_KIND, scope.key) ?? 'null');
     } catch {
       stored = null;
     }
     if (isUsableState(stored, scope.itemKeys)) {
       state = stored;
-      return;
+      return `已讀取瀏覽器中的聽寫紀錄（第 ${state.round} 輪）`;
     }
-    if (stored) setStatus('單字檔的單字有變動，聽寫紀錄已重新開始');
     state = createDictation(scope.itemKeys);
     save();
-  }
-
-  /** 切換檔案 / 分區時載入那一份聽寫紀錄 */
-  function useScope(next) {
-    if (scope?.key === next.key && scope.itemKeys.length === next.itemKeys.length && state) {
-      scope = next;
-      return;
-    }
-    clearTimeout(autoNextTimer);
-    scope = next;
-    card = freshCard();
-    loadState();
+    return stored ? '單字檔的單字有變動，聽寫紀錄已重新開始' : '沒有聽寫紀錄，從第 1 輪開始';
   }
 
   // ---------- 動作 ----------
 
   const entryOf = (key) => scope.items[key];
   const wordOf = (key) => entryOf(key)?.word || key;
+  const meaningText = (key) =>
+    (entryOf(key)?.word_class ?? [])
+      .map((c) => c.meaning_zh)
+      .filter(Boolean)
+      .join('；');
 
   function play(rate = 1.0) {
     const key = currentKey(state);
@@ -110,6 +105,10 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
     save();
     card = freshCard();
     draw();
+    if (state.phase === 'summary') {
+      const r = state.history[state.history.length - 1];
+      setStatus(`第 ${r.round} 輪結束：答對 ${r.correct.length}、答錯 ${r.wrong.length}`);
+    }
   }
 
   function check() {
@@ -124,12 +123,9 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
       return;
     }
     if (isCorrectAnswer(card.input, wordOf(key))) {
-      const hadMiss = state.cardMissed;
-      markPass(state);
-      save();
       card.solved = true;
       draw();
-      if (!hadMiss) autoNextTimer = setTimeout(goNext, AUTO_NEXT_MS);
+      if (!state.cardMissed) autoNextTimer = setTimeout(goNext, AUTO_NEXT_MS);
       return;
     }
     markMiss(state);
@@ -150,10 +146,10 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
   }
 
   function restart() {
-    const ok = window.confirm(`確定要清除「${scope.title}」的聽寫紀錄，從第 1 輪重新測試嗎？`);
+    const ok = window.confirm(`確定要清除「${scope.title}」的聽寫紀錄（含累計成績），從第 1 輪重新測試嗎？`);
     if (!ok) return;
     clearTimeout(autoNextTimer);
-    removeItem(KIND, scope.key);
+    removeItem(DICTATION_KIND, scope.key);
     state = createDictation(scope.itemKeys);
     save();
     card = freshCard();
@@ -182,16 +178,22 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
       .join('');
   }
 
+  function restartBtn(cls = 'dict-ghost') {
+    return `<button data-dict="restart" type="button" class="${cls}" title="清除這個單字檔的聽寫紀錄與累計成績，從第 1 輪開始">↺ 重新測試</button>`;
+  }
+
   function testingHtml() {
     const key = currentKey(state);
     const entry = entryOf(key);
     const { current, total } = progress(state);
     const open = card.solved || card.flipped;
-    const retest = state.cardMissed || (state.stats[key]?.errors > 0 && !open);
+    const t = state.totals[key];
+    const isRetest = state.stats[key]?.errors > 0 && !state.cardMissed; // 本輪錯過、排回來的卡
+    const isLearning = t?.missedRounds > 0 && t.streak < MASTER_STREAK;
     let feedback = '';
     if (card.solved) {
       feedback = state.cardMissed
-        ? '<div class="dict-feedback good">✓ 答對了！這個字本輪錯過，稍後會再測一次</div>'
+        ? '<div class="dict-feedback good">✓ 答對了！這張先前錯過，本輪稍後會再測一次</div>'
         : '<div class="dict-feedback good">✓ 答對了！</div>';
     } else if (card.flipped) {
       feedback = '<div class="dict-feedback bad">已翻卡：算答錯，本輪稍後會再測一次，下一輪也會多出現</div>';
@@ -204,9 +206,9 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         <div class="dict-top">
           <span class="pill-badge tier">第 ${state.round} 輪</span>
           <span class="pill-badge cycle" title="答錯的字會排回本輪稍後，總張數會增加">${current} / ${total}</span>
-          ${retest ? '<span class="pill-badge unsaved">重新測試</span>' : ''}
+          ${isRetest ? '<span class="pill-badge unsaved">本輪重測</span>' : isLearning ? '<span class="pill-badge unsaved">複習中</span>' : ''}
           <span class="dict-spacer"></span>
-          <button data-dict="restart" type="button" class="dict-ghost" title="清除這個單字檔的聽寫紀錄，從第 1 輪開始">↺ 重新測試</button>
+          ${restartBtn()}
         </div>
 
         <div class="dict-face">
@@ -225,7 +227,7 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         </div>
 
         <form data-dict-form class="dict-form" autocomplete="off">
-          <input data-dict-input class="dict-input" type="text" inputmode="latin" autocomplete="off" autocorrect="off"
+          <input data-dict-input class="dict-input" type="text" autocomplete="off" autocorrect="off"
             autocapitalize="off" spellcheck="false" placeholder="${open ? '按 Enter 下一張' : '聽到的單字…'}"
             value="${escapeHtml(card.input)}" aria-label="輸入聽到的單字" />
           <button type="submit" class="${open ? 'good-btn' : 'primary'}">${open ? '下一張 ➡️' : '檢查'}</button>
@@ -237,27 +239,17 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
           <span class="dict-muted">Enter 檢查・↑ 重聽・↓ 慢速</span>
           ${open ? '' : '<button data-dict="flip" type="button" class="bad-btn" title="看答案，算答錯">🃏 翻卡（算答錯）</button>'}
         </div>
-      </div>`;
+      </div>
+      ${cumulativeHtml(ui.showCumulative)}`;
   }
 
-  function historyHtml() {
-    if (state.history.length < 2) return '';
-    return `
-      <div class="section-block">
-        <div class="section-title">各輪紀錄</div>
-        <div class="dict-history">${state.history
-          .map(
-            (h) => `<div class="stat-mini">第 ${h.round} 輪<strong>${percent(h.correct.length, h.total)}%</strong>
-              <span class="dict-muted">（錯 ${h.wrong.length}）</span></div>`,
-          )
-          .join('')}</div>
-      </div>`;
-  }
-
-  function summaryHtml() {
+  function roundHtml() {
     const r = state.history[state.history.length - 1];
-    const complete = state.phase === 'complete';
-    const weights = complete ? {} : nextWeights(state);
+    const plan = nextPlan(state);
+    const reinforce = Object.entries(plan)
+      .filter(([, p]) => p.reason === 'reinforce')
+      .map(([k]) => k)
+      .sort();
     const wrongHtml = r.wrong
       .map(
         ({ key, errors }) => `
@@ -266,9 +258,9 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
             <div class="related-head">
               <span class="item-en">${escapeHtml(wordOf(key))}</span>
               ${entryOf(key)?.ipa ? `<span class="related-ipa">${escapeHtml(entryOf(key).ipa)}</span>` : ''}
-              <span class="pill-badge unsaved">錯 ${errors} 次・下一輪出現 ${weights[key]} 次</span>
+              <span class="pill-badge unsaved">錯 ${errors} 次・下一輪出現 ${plan[key].count} 次</span>
             </div>
-            <div class="item-zh">${(entryOf(key)?.word_class ?? []).map((c) => escapeHtml(c.meaning_zh)).filter(Boolean).join('；')}</div>
+            <div class="item-zh">${escapeHtml(meaningText(key))}</div>
           </div>
           <div class="card-controls">
             <button class="mini-play" type="button" data-say="${escapeHtml(wordOf(key))}">🔊</button>
@@ -276,24 +268,31 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         </div>`,
       )
       .join('');
-    const correctHtml = r.correct
-      .map((key) => `<button class="dict-chip" type="button" data-say="${escapeHtml(wordOf(key))}">${escapeHtml(wordOf(key))}</button>`)
-      .join('');
+    const chips = (keys, cls) =>
+      keys
+        .map(
+          (key) =>
+            `<button class="dict-chip ${cls}" type="button" data-say="${escapeHtml(wordOf(key))}" title="${escapeHtml(
+              meaningText(key),
+            )}">${escapeHtml(wordOf(key))}</button>`,
+        )
+        .join('');
+    const nextCards = Object.values(plan).reduce((a, p) => a + p.count, 0);
 
     return `
       <div class="dict-card dict-summary">
         <div class="dict-top">
-          <span class="pill-badge tier">第 ${r.round} 輪總整理</span>
+          <span class="pill-badge tier">第 ${r.round} 輪結果</span>
           <span class="dict-spacer"></span>
-          <button data-dict="restart" type="button" class="dict-ghost">↺ 重新測試</button>
+          ${restartBtn()}
         </div>
-        ${complete ? `<div class="dict-done">🎉 全部正確！第 ${r.round} 輪每個字都一次答對</div>` : ''}
-        <div class="stats-strip dict-stats">
+        ${r.wrong.length === 0 ? `<div class="dict-done">🎉 本輪全部一次答對！</div>` : ''}
+        <div class="dict-stats">
           <div class="stat-mini">單字<strong>${r.total}</strong></div>
           <div class="stat-mini">測驗張數<strong>${r.cards}</strong></div>
           <div class="stat-mini">答對<strong class="dict-good">${r.correct.length}</strong></div>
           <div class="stat-mini">答錯<strong class="dict-bad">${r.wrong.length}</strong></div>
-          <div class="stat-mini">正確率<strong>${percent(r.correct.length, r.total)}%</strong></div>
+          <div class="stat-mini">正確率<strong>${percent(r.total ? r.correct.length / r.total : null)}</strong></div>
         </div>
         ${
           r.wrong.length
@@ -302,18 +301,66 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         }
         ${
           r.correct.length
-            ? `<div class="section-block"><div class="section-title">答對（${r.correct.length}）</div><div class="dict-chips">${correctHtml}</div></div>`
+            ? `<div class="section-block"><div class="section-title">答對（${r.correct.length}）</div><div class="dict-chips">${chips(r.correct, '')}</div></div>`
             : ''
         }
-        ${historyHtml()}
+        ${
+          reinforce.length
+            ? `<div class="section-block"><div class="section-title">複習中：本輪答對，但之前錯過，下一輪出現 2 次（連續 ${MASTER_STREAK} 輪答對後恢復 1 次）</div>
+               <div class="dict-chips">${chips(reinforce, 'learning')}</div></div>`
+            : ''
+        }
         <div class="dict-summary-actions">
-          ${
-            complete
-              ? '<button data-dict="restart" type="button" class="primary">↺ 重新測試</button>'
-              : '<button data-dict="next-round" type="button" class="primary">▶ 繼續下一輪（Enter）</button>'
-          }
+          <button data-dict="next-round" type="button" class="primary">▶ 繼續第 ${state.round + 1} 輪（${nextCards} 張・Enter）</button>
         </div>
-      </div>`;
+      </div>
+      ${cumulativeHtml(true)}`;
+  }
+
+  function cumulativeHtml(openPanel) {
+    const c = cumulativeSummary(state);
+    const roundsHtml = state.history
+      .map(
+        (h) => `<div class="stat-mini" title="答錯：${h.wrong.map((w) => wordOf(w.key)).join('、') || '無'}">第 ${h.round} 輪
+          <strong>${percent(h.total ? h.correct.length / h.total : null)}</strong>
+          <span class="dict-muted">錯 ${h.wrong.length}</span></div>`,
+      )
+      .join('');
+    const rows = c.words
+      .map((w) => {
+        const s = STATUS_LABELS[w.status];
+        return `<tr>
+          <td><button class="dict-link" type="button" data-say="${escapeHtml(wordOf(w.key))}">${escapeHtml(wordOf(w.key))}</button></td>
+          <td class="dict-zh">${escapeHtml(meaningText(w.key))}</td>
+          <td>${w.rounds}</td>
+          <td>${w.cards}</td>
+          <td class="${w.missedRounds ? 'dict-bad' : ''}">${w.missedRounds}</td>
+          <td>${percent(w.firstTryRate)}</td>
+          <td>${w.streak}</td>
+          <td><span class="pill-badge ${s.cls}">${s.text}</span></td>
+        </tr>`;
+      })
+      .join('');
+    return `
+      <details class="dict-cumulative" data-dict-cumulative ${openPanel ? 'open' : ''}>
+        <summary>📊 累計成績（已完成 ${c.rounds} 輪）</summary>
+        <div class="dict-stats">
+          <div class="stat-mini">完成輪數<strong>${c.rounds}</strong></div>
+          <div class="stat-mini">累計張數<strong>${c.cards}</strong></div>
+          <div class="stat-mini">一次答對率<strong>${percent(c.firstTryRate)}</strong></div>
+          <div class="stat-mini">複習中<strong class="dict-bad">${c.learning}</strong></div>
+          <div class="stat-mini">已熟練<strong class="dict-good">${c.mastered}</strong></div>
+        </div>
+        ${roundsHtml ? `<div class="section-title">每輪正確率</div><div class="dict-stats">${roundsHtml}</div>` : ''}
+        ${
+          c.rounds
+            ? `<div class="dict-table-wrap"><table class="dict-table">
+                <thead><tr><th>單字</th><th>中文</th><th>輪數</th><th>張數</th><th>答錯輪</th><th>一次答對率</th><th>連續答對</th><th>狀態</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table></div>`
+            : '<div class="dict-muted">完成第一輪後會顯示每個單字的累計成績</div>'
+        }
+      </details>`;
   }
 
   function bind() {
@@ -326,6 +373,12 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
     };
     arena.querySelectorAll('[data-dict]').forEach((btn) => onTapInsideCard(btn, () => actions[btn.dataset.dict]?.()));
     arena.querySelectorAll('[data-say]').forEach((btn) => onTapInsideCard(btn, () => speak(btn.dataset.say, 0.95)));
+    const details = arena.querySelector('[data-dict-cumulative]');
+    if (details && state.phase === 'testing') {
+      details.addEventListener('toggle', () => {
+        ui.showCumulative = details.open;
+      });
+    }
 
     const input = arena.querySelector('[data-dict-input]');
     const form = arena.querySelector('[data-dict-form]');
@@ -355,12 +408,12 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
 
   /** 畫出目前的階段；換到新卡片時自動播放發音 */
   function draw() {
-    if (!arena || !scope) return;
+    if (!arena || !scope || !state) return;
     if (!scope.itemKeys.length) {
       arena.innerHTML = '<div class="empty-state"><h2>這個單字檔沒有單字</h2></div>';
       return;
     }
-    arena.innerHTML = state.phase === 'testing' ? testingHtml() : summaryHtml();
+    arena.innerHTML = state.phase === 'testing' ? testingHtml() : roundHtml();
     bind();
     const token = `${scope.key}:${state.round}:${state.pos}:${state.phase}`;
     if (state.phase === 'testing' && token !== spokenToken) {
@@ -369,65 +422,59 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
     }
   }
 
+  /** 丟掉記憶體中的資料（切換檔案、重新讀取、清除全部時） */
+  function reset() {
+    clearTimeout(autoNextTimer);
+    stopSpeaking();
+    scope = null;
+    state = null;
+    card = freshCard();
+    spokenToken = '';
+  }
+
   return {
-    /** 工具列按鈕：切換模式、中文提示 */
     toolbarButtons: [
       {
-        render: () => ({ label: `⌨️ 輸入學習模式：${ui.enabled ? '開' : '關'}`, active: ui.enabled }),
-        onClick: () => {
-          ui.enabled = !ui.enabled;
-          clearTimeout(autoNextTimer);
-          stopSpeaking();
-          spokenToken = '';
-          try {
-            setItem('pref', MODE_PREF, ui.enabled ? '1' : '0');
-          } catch {
-            // 偏好設定存不進去不影響使用
-          }
-          return ui.enabled ? '已切換為輸入學習模式：聽發音、輸入單字' : '已切換回單字卡複習模式';
-        },
-      },
-      {
-        render: () => ({ label: `💡 聽寫中文提示：${ui.showHint ? '開' : '關'}`, active: ui.showHint }),
+        render: () => ({ label: `💡 中文提示：${ui.showHint ? '開' : '關'}`, active: ui.showHint }),
         onClick: () => {
           ui.showHint = !ui.showHint;
-          return ui.showHint ? '聽寫卡片會顯示中文提示' : '聽寫卡片不顯示中文提示';
+          return ui.showHint ? '卡片正面會顯示中文提示' : '卡片正面不顯示中文提示';
         },
       },
     ],
 
-    /** 共用框架的自訂題目區介面 */
-    stage: {
-      active: () => ui.enabled,
-      render(arenaEl, nextScope) {
-        arena = arenaEl;
-        useScope(nextScope);
-        draw();
-      },
-      /** 焦點不在輸入框時的按鍵 */
-      onKey(e) {
-        if (!state) return;
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          if (state.phase === 'summary') startNextRound();
-          else if (card.solved || card.flipped) goNext();
-          else arena?.querySelector('[data-dict-input]')?.focus();
-        } else if (e.key === 'ArrowUp') {
-          e.preventDefault();
-          play(1.0);
-        } else if (state.phase === 'testing' && e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
-          arena?.querySelector('[data-dict-input]')?.focus(); // 直接打字就進入輸入框
-        }
-      },
-      /** 「清除全部單字紀錄」之後：記憶體中的聽寫紀錄也重新開始 */
-      onStorageCleared() {
-        clearTimeout(autoNextTimer);
-        scope = null;
-        state = null;
-        card = freshCard();
-        spokenToken = '';
-      },
+    reset,
+
+    /** 開啟一個單字檔：讀取它的聽寫紀錄並畫出來，回傳來源說明 */
+    open(arenaEl, nextScope) {
+      reset();
+      arena = arenaEl;
+      scope = nextScope;
+      const message = loadState();
+      draw();
+      return message;
     },
+
+    /** 重畫（工具列開關改變時） */
+    redraw: () => draw(),
+
+    /** 焦點不在輸入框時的按鍵 */
+    onKey(e) {
+      if (!state) return;
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (state.phase === 'summary') startNextRound();
+        else if (card.solved || card.flipped) goNext();
+        else arena?.querySelector('[data-dict-input]')?.focus();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        play(1.0);
+      } else if (state.phase === 'testing' && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        arena?.querySelector('[data-dict-input]')?.focus(); // 直接打字就進入輸入框
+      }
+    },
+
+    /** 匯出目前單字檔的聽寫紀錄 */
+    exportRecord: () => (state ? JSON.parse(JSON.stringify(state)) : null),
   };
 }
-

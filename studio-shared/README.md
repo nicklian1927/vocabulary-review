@@ -4,7 +4,7 @@
 
 | 框架 | 用途 | 目前的頁面 |
 | --- | --- | --- |
-| `ui/studio-shell.js` → `createStudio()` | **作答型**：出題、作答、學習紀錄、學習策略 | `vocabulary-studio/`（單字）、`vocabulary-dictation/`（單字聽寫）、`toeic-studio/`（多益聽力） |
+| `ui/studio-shell.js` → `createStudio()` | **作答型**：出題、作答、學習紀錄、學習策略 | `vocabulary-studio/`（單字）、`toeic-studio/`（多益聽力） |
 | `ui/reader-shell.js` → `createReaderStudio()` | **閱讀型**：不作答、沒有學習紀錄，只有內容與離線保存 | `article-studio/`（英文文章） |
 
 ```
@@ -89,14 +89,6 @@ export const grammarContent = {
       onKey(e, entry, key) { return false; },      // 內容自己的按鍵；處理了回傳 true（可省略）
       swipeIgnoreSelector: '.speak-word',          // 這些元素上按下不觸發滑動（可省略）
       customActions: false, // true：不顯示滑動 / 熟悉 / 不熟悉，作答由卡片內容自己處理並呼叫 ctx.answer()（例：多益）
-      // 自訂題目區（可省略，例：vocabulary-dictation 的輸入學習模式）：active() 為 true 時題目區整個交給內容模組，
-      // 不使用學習策略出題、不顯示 Tier / 滑動 / 作答按鈕，框架的按鍵也交給 stage.onKey（焦點在輸入框時不會呼叫）
-      stage: {
-        active() { return false; },
-        render(arenaEl, scope) {},  // scope = { key, path, section, title, items, itemKeys }；key 是檔名（+分區），可當 localStorage 名稱
-        onKey(e) {},
-        onStorageCleared() {},      // 「清除全部紀錄」之後，清掉記憶體中的資料
-      },
     };
   },
 };
@@ -133,8 +125,6 @@ export const articleContent = {
 | --- | --- |
 | `studio:<id>:record:<檔名>` | 學習紀錄 |
 | `studio:<id>:offline:<網址>` | 離線快取 |
-| `studio:<id>:pref:<名稱>` | 偏好設定 |
-| `studio:<id>:dictation:<檔名>` | 單字聽寫的輪次與結果（vocabulary-dictation） |
 
 - 「🗑 清除全部<主題>紀錄」只移除 `studio:<id>:*`，其他學習主題與其他資料不受影響（不使用 `localStorage.clear()`）。
 - 共用框架的程式一律透過 `core/storage.js` 讀寫 localStorage，不直接使用 `window.localStorage`。

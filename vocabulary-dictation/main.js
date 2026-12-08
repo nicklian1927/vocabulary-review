@@ -1,5 +1,5 @@
-// 單字頁面：共用框架 + 單字內容模組
-import { createStudio } from '../studio-shared/ui/studio-shell.js';
-import { vocabularyContent } from './content/vocabulary.js';
+// 單字聽寫頁面：自己的框架（沒有學習策略）+ 單字檔解析
+import { createDictationStudio } from './ui/dictation-shell.js';
+import { dictationContent } from './content/vocabulary.js';
 
-createStudio({ content: vocabularyContent, root: document.getElementById('app') });
+createDictationStudio({ content: dictationContent, root: document.getElementById('app') });
