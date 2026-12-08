@@ -1,0 +1,239 @@
+/* ============================================================
+   輸入學習模式（單字聽寫）的卡片：簡單的卡牌，只用 token 變數
+   ============================================================ */
+.dict-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--card-shadow);
+  padding: 18px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 0.2s ease;
+}
+
+.dict-card.is-solved {
+  border-color: var(--good-border);
+}
+
+.dict-card.is-flipped {
+  border-color: var(--bad-border);
+}
+
+.dict-card.shake {
+  animation: dict-shake 0.35s ease;
+}
+
+@keyframes dict-shake {
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+.dict-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dict-spacer {
+  flex: 1;
+}
+
+button.dict-ghost {
+  background: transparent;
+  font-size: 0.8rem;
+  padding: 4px 10px;
+}
+
+/* 卡面：正面是問號，翻開後是單字 */
+.dict-face {
+  min-height: 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  border: 1px dashed var(--border);
+  padding: 18px 12px;
+  text-align: center;
+}
+
+.dict-card.is-open .dict-face {
+  border-style: solid;
+  animation: dict-flip 0.3s ease;
+}
+
+@keyframes dict-flip {
+  from { transform: rotateY(90deg); }
+  to { transform: rotateY(0); }
+}
+
+.dict-mystery {
+  font-size: 3.4rem;
+  font-weight: 800;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.dict-word {
+  font-size: var(--word-size, 2.3rem);
+  font-weight: 800;
+  color: var(--text-strong);
+  word-break: break-word;
+}
+
+.dict-card.is-solved .dict-word {
+  color: var(--good-text);
+}
+
+.dict-card.is-flipped .dict-word {
+  color: var(--bad-text);
+}
+
+.dict-meaning {
+  color: var(--meaning-zh, var(--text-soft));
+  font-size: 1rem;
+}
+
+.dict-hint {
+  opacity: 0.85;
+  font-size: 0.92rem;
+}
+
+.dict-audio {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+button.dict-play {
+  font-size: 1.5rem;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  padding: 0;
+}
+
+.dict-form {
+  display: flex;
+  gap: 8px;
+}
+
+.dict-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.3rem;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--font-sans);
+}
+
+.dict-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.dict-feedback {
+  font-size: 0.9rem;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid;
+}
+
+.dict-feedback.good {
+  background: var(--good-soft);
+  border-color: var(--good-border);
+  color: var(--good-text);
+}
+
+.dict-feedback.bad {
+  background: var(--bad-soft);
+  border-color: var(--bad-border);
+  color: var(--bad-text);
+}
+
+.dict-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dict-muted {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* ---------- 總整理 ---------- */
+.dict-summary {
+  max-width: var(--stage-max-width);
+}
+
+.dict-done {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--good-text);
+  text-align: center;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--good-soft);
+}
+
+.dict-stats,
+.dict-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dict-good {
+  color: var(--good-text) !important;
+}
+
+.dict-bad {
+  color: var(--bad-text) !important;
+}
+
+.dict-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+button.dict-chip {
+  font-size: 0.85rem;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--good-soft);
+  border-color: var(--good-border);
+  color: var(--good-text);
+}
+
+.dict-summary-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.dict-summary-actions button {
+  font-size: 1rem;
+  padding: 10px 22px;
+}
+
+@media (max-width: 560px) {
+  .dict-card {
+    padding: 14px;
+  }
+  .dict-input {
+    font-size: 1.15rem;
+  }
+}

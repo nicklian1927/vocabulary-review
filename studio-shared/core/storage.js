@@ -5,6 +5,7 @@
 //   studio:<主題>:record:<檔名>     學習紀錄（例：studio:vocabulary:record:verb-1-100）
 //   studio:<主題>:offline:<網址>    離線快取
 //   studio:<主題>:pref:<名稱>       偏好設定（例：朗讀語音）
+//   studio:<主題>:dictation:<檔名>  單字聽寫（輸入學習模式）的輪次與結果
 // 「清除全部紀錄」只移除目前主題前綴的 key，其他主題與其他網站資料不受影響。
 //
 // 一個頁面只有一個主題：createStudio() 啟動時呼叫 configureStorage(content.id)。
@@ -12,7 +13,7 @@
 
 let namespace = 'default';
 
-export const STORAGE_KINDS = { record: 'record', offline: 'offline', pref: 'pref' };
+export const STORAGE_KINDS = { record: 'record', offline: 'offline', pref: 'pref', dictation: 'dictation' };
 
 /** 設定目前頁面的主題（只能是英數字、- 或 _） */
 export function configureStorage(ns) {

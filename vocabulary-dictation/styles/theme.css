@@ -1,0 +1,22 @@
+/* ============================================================
+   單字頁面的主題：覆寫共用 token，並定義單字卡片專用的 token。
+   只影響 <body data-theme="vocabulary">，其他學習頁面不受影響。
+   ============================================================ */
+[data-theme="vocabulary"] {
+  /* 覆寫共用 token（調整這裡就能改變單字頁面的整體風格） */
+  --accent: #38bdf8;
+  --accent-text: #7dd3fc;
+  --accent-text-strong: #bae6fd;
+  --tier-badge-bg: rgba(129, 140, 248, 0.18);
+  --tier-badge-text: #c7d2fe;
+  --tier-badge-border: rgba(129, 140, 248, 0.45);
+
+  /* 單字卡片專用 */
+  --word-size: 2.3rem;
+  --word-ipa: #7dd3fc;
+  --word-pos: #c4b5fd;
+  --meaning-zh: #fde68a;
+  --chinese-box-bg: rgba(11, 17, 32, 0.85);
+  --masked-bg: rgba(11, 17, 32, 0.65);
+  --reveal-chip-bg: rgba(30, 41, 59, 0.9);
+}
