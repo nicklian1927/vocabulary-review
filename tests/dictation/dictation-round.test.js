@@ -95,7 +95,7 @@ describe("dictation round", () => {
     expect(state.stats[key].errors).toBe(1);
   });
 
-  it("missed words repeat: more next round, then reinforced until a 2-round streak", () => {
+  it("errors accumulate across rounds and never decrease", () => {
     const state = createDictation(keys, seeded(3));
     playRound(state, ["banana", "date"]);
     expect(nextPlan(state).banana).toEqual({ count: 2, reason: "wrong" });
@@ -108,29 +108,30 @@ describe("dictation round", () => {
       elder: 1,
     });
 
-    playRound(state); // 第 2 輪全對：banana / date 連續 1 輪，還在複習中
-    expect(nextPlan(state).banana).toEqual({ count: 2, reason: "reinforce" });
+    playRound(state, ["banana"]); // 第 2 輪：banana 再錯，date 答對
+    expect(nextPlan(state).banana).toEqual({ count: 3, reason: "wrong" });
+    expect(nextPlan(state).date).toEqual({ count: 2, reason: "accumulated" });
     nextRound(state, seeded(10));
     expect(countIn(state.queue, keys)).toEqual({
       apple: 1,
-      banana: 2,
+      banana: 3,
       cherry: 1,
       date: 2,
       elder: 1,
     });
 
-    playRound(state); // 第 3 輪全對：連續 2 輪，恢復 1 次
+    playRound(state); // 第 3 輪全對：次數維持，不會減少
     nextRound(state, seeded(11));
     expect(countIn(state.queue, keys)).toEqual({
       apple: 1,
-      banana: 1,
+      banana: 3,
       cherry: 1,
-      date: 1,
+      date: 2,
       elder: 1,
     });
   });
 
-  it("repeated misses within a round raise the next-round count (capped)", () => {
+  it("repeated misses within a round all add to the next-round count", () => {
     const state = createDictation(["a", "b"], seeded(3));
     let guard = 0;
     while (state.phase === "testing" && guard++ < 50) {
@@ -140,7 +141,7 @@ describe("dictation round", () => {
     }
     expect(state.stats.a.errors).toBe(5);
     nextRound(state, seeded(1));
-    expect(state.queue.filter((k) => k === "a")).toHaveLength(3);
+    expect(state.queue.filter((k) => k === "a")).toHaveLength(6);
   });
 
   it("accumulates results across rounds", () => {
@@ -156,14 +157,17 @@ describe("dictation round", () => {
     expect(banana).toMatchObject({
       rounds: 2,
       missedRounds: 2,
-      streak: 0,
-      status: "learning",
+      errors: 2,
+      nextCount: 3,
+      status: "missed",
     });
     expect(c.words[0].key).toBe("banana"); // 最需要加強的排前面
     expect(c.words.find((w) => w.key === "apple")).toMatchObject({
       status: "perfect",
       firstTryRate: 1,
+      nextCount: 1,
     });
+    expect(c).toMatchObject({ missed: 2, perfect: 3 });
   });
 
   it("progress grows when a card is requeued", () => {

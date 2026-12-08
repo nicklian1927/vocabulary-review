@@ -4,20 +4,12 @@
 //   - 每一輪：每個單字至少出現一次，順序隨機（盡量避免同一個字連續出現）
 //   - 答錯（輸入錯誤或翻卡）：本輪這個字算答錯，並在本輪稍後重新測試一次
 //   - 本輪全部測完 → 本輪結果，並累計到每個字的總成績
-//   - 下一輪的出現次數（為了後續學習，錯過的字會重複出現）：
-//       上一輪答錯：1 + 錯誤次數（最多 1 + MAX_EXTRA 次）
-//       曾經答錯、但還沒連續 MASTER_STREAK 輪一次答對：REINFORCE_COUNT 次（複習中）
-//       其他：1 次
+//   - 下一輪的出現次數 = 1 + 這個字「所有輪次累計」的錯誤次數
+//       錯誤只會累積、不會因為之後答對而減少：錯過的字會一直多出現
 //   - 輪次不會結束，可以一直繼續；「重新測試」清除全部紀錄
 // ============================================================
 
 export const DICTATION_VERSION = 2;
-/** 上一輪答錯的字，下一輪最多多出現幾次 */
-export const MAX_EXTRA = 2;
-/** 曾經答錯的字，要連續幾輪一次答對才回到只出現 1 次 */
-export const MASTER_STREAK = 2;
-/** 複習中的字每輪出現幾次 */
-export const REINFORCE_COUNT = 2;
 
 function randomInt(min, max, random) {
   return min + Math.floor(random() * (max - min + 1));
@@ -159,18 +151,22 @@ export function advance(state, random = Math.random) {
   return state;
 }
 
+/** 下一輪出現次數：1 + 累計錯誤次數（不會減少） */
+export function appearCount(totals) {
+  return 1 + (totals?.errors ?? 0);
+}
+
 /**
- * 下一輪每個字的出現次數與原因。
- * @returns {Record<string, { count: number, reason: 'wrong' | 'reinforce' | 'normal' }>}
+ * 下一輪每個字的出現次數與原因（本輪結束、totals 已累計之後使用）。
+ *   wrong：本輪答錯；accumulated：本輪答對，但之前累積過錯誤；normal：從沒錯過
+ * @returns {Record<string, { count: number, reason: 'wrong' | 'accumulated' | 'normal' }>}
  */
 export function nextPlan(state) {
   const plan = {};
   for (const key of Object.keys(state.stats)) {
-    const errors = state.stats[key].errors;
     const t = state.totals[key] ?? emptyTotals();
-    if (errors > 0) plan[key] = { count: 1 + Math.min(errors, MAX_EXTRA), reason: 'wrong' };
-    else if (t.missedRounds > 0 && t.streak < MASTER_STREAK) plan[key] = { count: REINFORCE_COUNT, reason: 'reinforce' };
-    else plan[key] = { count: 1, reason: 'normal' };
+    const reason = state.stats[key].errors > 0 ? 'wrong' : t.errors > 0 ? 'accumulated' : 'normal';
+    plan[key] = { count: appearCount(t), reason };
   }
   return plan;
 }
@@ -193,9 +189,10 @@ export function cumulativeSummary(state) {
       key,
       ...t,
       firstTryRate: t.rounds ? (t.rounds - t.missedRounds) / t.rounds : null,
-      status: t.rounds === 0 ? 'new' : t.missedRounds === 0 ? 'perfect' : t.streak >= MASTER_STREAK ? 'mastered' : 'learning',
+      nextCount: appearCount(t),
+      status: t.rounds === 0 ? 'new' : t.errors === 0 ? 'perfect' : 'missed',
     }))
-    .sort((a, b) => b.missedRounds - a.missedRounds || b.errors - a.errors || a.key.localeCompare(b.key));
+    .sort((a, b) => b.errors - a.errors || b.missedRounds - a.missedRounds || a.key.localeCompare(b.key));
   const rounds = state.history.length;
   const roundAnswers = state.history.reduce((a, h) => a + h.total, 0);
   const roundCorrect = state.history.reduce((a, h) => a + h.correct.length, 0);
@@ -203,8 +200,8 @@ export function cumulativeSummary(state) {
     rounds,
     cards: state.history.reduce((a, h) => a + h.cards, 0),
     firstTryRate: roundAnswers ? roundCorrect / roundAnswers : null,
-    learning: words.filter((w) => w.status === 'learning').length,
-    mastered: words.filter((w) => w.status === 'mastered' || w.status === 'perfect').length,
+    missed: words.filter((w) => w.status === 'missed').length,
+    perfect: words.filter((w) => w.status === 'perfect').length,
     words,
   };
 }

@@ -5,7 +5,7 @@
 //     - 答對：翻開卡片確認，自動換下一張
 //     - 輸入錯誤：可以再試，但本輪這個字算答錯，本輪稍後會再測一次
 //     - 翻卡：看答案，同樣算答錯、本輪稍後再測一次
-//   一輪結束 → 本輪結果 + 累計成績；下一輪錯過的字會重複出現（規則見 core/dictation-round.js）
+//   一輪結束 → 本輪結果 + 累計成績；下一輪每個字出現 1 + 累計錯誤次數（錯誤只累積不減少）
 //
 // 紀錄存在 localStorage：studio:<主題>:dictation:<檔名>（每個單字檔一份）
 // ============================================================
@@ -19,7 +19,6 @@ import {
   isCorrectAnswer,
   isUsableState,
   markMiss,
-  MASTER_STREAK,
   nextPlan,
   nextRound,
   progress,
@@ -32,8 +31,7 @@ const percent = (ratio) => (ratio === null || ratio === undefined ? '—' : `${M
 const STATUS_LABELS = {
   new: { text: '未測', cls: 'muted' },
   perfect: { text: '全對', cls: 'cycle' },
-  mastered: { text: '已熟練', cls: 'cycle' },
-  learning: { text: '複習中', cls: 'unsaved' },
+  missed: { text: '累積錯誤', cls: 'unsaved' },
 };
 
 /**
@@ -189,7 +187,7 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
     const open = card.solved || card.flipped;
     const t = state.totals[key];
     const isRetest = state.stats[key]?.errors > 0 && !state.cardMissed; // 本輪錯過、排回來的卡
-    const isLearning = t?.missedRounds > 0 && t.streak < MASTER_STREAK;
+    const pastErrors = t?.errors ?? 0; // 之前輪次累積的錯誤
     let feedback = '';
     if (card.solved) {
       feedback = state.cardMissed
@@ -206,7 +204,8 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         <div class="dict-top">
           <span class="pill-badge tier">第 ${state.round} 輪</span>
           <span class="pill-badge cycle" title="答錯的字會排回本輪稍後，總張數會增加">${current} / ${total}</span>
-          ${isRetest ? '<span class="pill-badge unsaved">本輪重測</span>' : isLearning ? '<span class="pill-badge unsaved">複習中</span>' : ''}
+          ${isRetest ? '<span class="pill-badge unsaved">本輪重測</span>' : ''}
+          ${pastErrors ? `<span class="pill-badge unsaved" title="之前輪次累積的錯誤次數">累積錯 ${pastErrors} 次</span>` : ''}
           <span class="dict-spacer"></span>
           ${restartBtn()}
         </div>
@@ -246,10 +245,10 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
   function roundHtml() {
     const r = state.history[state.history.length - 1];
     const plan = nextPlan(state);
-    const reinforce = Object.entries(plan)
-      .filter(([, p]) => p.reason === 'reinforce')
+    const accumulated = Object.entries(plan)
+      .filter(([, p]) => p.reason === 'accumulated')
       .map(([k]) => k)
-      .sort();
+      .sort((a, b) => plan[b].count - plan[a].count || a.localeCompare(b));
     const wrongHtml = r.wrong
       .map(
         ({ key, errors }) => `
@@ -258,7 +257,7 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
             <div class="related-head">
               <span class="item-en">${escapeHtml(wordOf(key))}</span>
               ${entryOf(key)?.ipa ? `<span class="related-ipa">${escapeHtml(entryOf(key).ipa)}</span>` : ''}
-              <span class="pill-badge unsaved">錯 ${errors} 次・下一輪出現 ${plan[key].count} 次</span>
+              <span class="pill-badge unsaved">本輪錯 ${errors} 次・累積 ${state.totals[key].errors} 次・下一輪出現 ${plan[key].count} 次</span>
             </div>
             <div class="item-zh">${escapeHtml(meaningText(key))}</div>
           </div>
@@ -268,13 +267,13 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         </div>`,
       )
       .join('');
-    const chips = (keys, cls) =>
+    const chips = (keys, cls, withCount = false) =>
       keys
         .map(
           (key) =>
             `<button class="dict-chip ${cls}" type="button" data-say="${escapeHtml(wordOf(key))}" title="${escapeHtml(
               meaningText(key),
-            )}">${escapeHtml(wordOf(key))}</button>`,
+            )}">${escapeHtml(wordOf(key))}${withCount ? ` ×${plan[key].count}` : ''}</button>`,
         )
         .join('');
     const nextCards = Object.values(plan).reduce((a, p) => a + p.count, 0);
@@ -301,13 +300,15 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
         }
         ${
           r.correct.length
-            ? `<div class="section-block"><div class="section-title">答對（${r.correct.length}）</div><div class="dict-chips">${chips(r.correct, '')}</div></div>`
+            ? `<div class="section-block"><div class="section-title">答對（${r.correct.length}）</div><div class="dict-chips">${chips(
+                r.correct.filter((k) => plan[k].reason === 'normal'),
+                '',
+              )}${chips(accumulated, 'learning', true)}</div></div>`
             : ''
         }
         ${
-          reinforce.length
-            ? `<div class="section-block"><div class="section-title">複習中：本輪答對，但之前錯過，下一輪出現 2 次（連續 ${MASTER_STREAK} 輪答對後恢復 1 次）</div>
-               <div class="dict-chips">${chips(reinforce, 'learning')}</div></div>`
+          accumulated.length
+            ? `<div class="dict-muted">黃色：本輪答對，但之前累積過錯誤，下一輪仍出現「×次數」（1 + 累積錯誤次數）</div>`
             : ''
         }
         <div class="dict-summary-actions">
@@ -336,7 +337,8 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
           <td>${w.cards}</td>
           <td class="${w.missedRounds ? 'dict-bad' : ''}">${w.missedRounds}</td>
           <td>${percent(w.firstTryRate)}</td>
-          <td>${w.streak}</td>
+          <td class="${w.errors ? 'dict-bad' : ''}">${w.errors}</td>
+          <td>${w.nextCount}</td>
           <td><span class="pill-badge ${s.cls}">${s.text}</span></td>
         </tr>`;
       })
@@ -348,14 +350,14 @@ export function createDictationStage({ defaults, setStatus, speak, stopSpeaking 
           <div class="stat-mini">完成輪數<strong>${c.rounds}</strong></div>
           <div class="stat-mini">累計張數<strong>${c.cards}</strong></div>
           <div class="stat-mini">一次答對率<strong>${percent(c.firstTryRate)}</strong></div>
-          <div class="stat-mini">複習中<strong class="dict-bad">${c.learning}</strong></div>
-          <div class="stat-mini">已熟練<strong class="dict-good">${c.mastered}</strong></div>
+          <div class="stat-mini">累積錯誤的字<strong class="dict-bad">${c.missed}</strong></div>
+          <div class="stat-mini">從沒錯過<strong class="dict-good">${c.perfect}</strong></div>
         </div>
         ${roundsHtml ? `<div class="section-title">每輪正確率</div><div class="dict-stats">${roundsHtml}</div>` : ''}
         ${
           c.rounds
             ? `<div class="dict-table-wrap"><table class="dict-table">
-                <thead><tr><th>單字</th><th>中文</th><th>輪數</th><th>張數</th><th>答錯輪</th><th>一次答對率</th><th>連續答對</th><th>狀態</th></tr></thead>
+                <thead><tr><th>單字</th><th>中文</th><th>輪數</th><th>張數</th><th>答錯輪</th><th>一次答對率</th><th>累積錯誤</th><th>下一輪出現</th><th>狀態</th></tr></thead>
                 <tbody>${rows}</tbody>
               </table></div>`
             : '<div class="dict-muted">完成第一輪後會顯示每個單字的累計成績</div>'
