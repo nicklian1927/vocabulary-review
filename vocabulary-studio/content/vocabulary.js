@@ -6,6 +6,7 @@
 // 介面說明見 studio-shared/README.md
 // ============================================================
 import { escapeAttribute, escapeHtml, onTapInsideCard } from '../../studio-shared/ui/dom.js';
+import { openWordOverview } from './word-overview.js';
 
 const text = (v) => String(v ?? '').trim();
 
@@ -117,7 +118,7 @@ function maskedBox(hint, type, idx, title) {
   </div>`;
 }
 
-function createVocabularyView({ defaults, setStatus, speak, rerender }) {
+function createVocabularyView({ defaults, setStatus, speak, rerender, getData }) {
   const view = {
     // 預設開關（config.json 的 defaults）
     hideDetailsByDefault: defaults.hideCollocationAndSentence === true,
@@ -147,6 +148,15 @@ function createVocabularyView({ defaults, setStatus, speak, rerender }) {
     swipeIgnoreSelector: '.speak-word',
 
     toolbarButtons: [
+      {
+        render: () => ({ label: '📋 單字總覽', active: false }),
+        onClick: () => {
+          const data = getData?.();
+          if (!data) return '單字檔還沒載入';
+          openWordOverview(data, { speak });
+          return '';
+        },
+      },
       {
         render: () => ({
           label: `🙈 預設隱藏搭配與短句：${view.hideDetailsByDefault ? '開' : '關'}`,

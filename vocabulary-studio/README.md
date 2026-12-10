@@ -7,8 +7,10 @@ vocabulary-studio/
   index.html                 掛載點：共用樣式 + 單字主題 + 單字卡片樣式
   main.js                    createStudio({ content: vocabularyContent })
   content/vocabulary.js      單字內容模組：解析單字檔、卡片內容、預設隱藏中文 / 搭配與短句、Space / R 按鍵
+  content/word-overview.js   單字總覽彈出視窗
   styles/theme.css           單字頁面的主題（[data-theme="vocabulary"] 覆寫共用 token）
   styles/vocabulary-card.css 單字卡片內容的樣式
+  styles/word-overview.css   單字總覽彈出視窗的樣式
   config.json / template.json / FORGETTING_CURVE.json / NEW_WORD_SPRINT.json / RANDOM_TIER.json
 ```
 
@@ -36,6 +38,7 @@ python3 -m http.server 8000
 | 離線保存本檔 | 同「預載全部」，但只保存目前的單字檔與它的學習紀錄檔 |
 | 預載全部（離線用） | 把 `config.json`、策略檔、樣板、`manifest.json` 與所有單字檔存進 localStorage 的離線快取（key = `studio:vocabulary:offline:<網址>`）；每個單字檔的 `learning_state/<檔名>_learning_state.json` 直接存成學習紀錄（瀏覽器已有紀錄的不覆蓋）。之後讀取時網路失敗會自動改用快取 |
 | 清除全部單字紀錄 | 只清除單字主題的 localStorage（`studio:vocabulary:*`：所有單字檔的學習紀錄與離線快取），其他學習主題不受影響；再重新載入目前單字檔的紀錄 |
+| 單字總覽 | 「📋 單字總覽」彈出視窗，列出目前單字檔的所有單字（依檔案順序）；每個單字只顯示：單字 → 常見組合字（最多 3 個，其餘顯示 +n）→ 中文意思。點單字發音；「🙈 隱藏中文」可自我測驗，隱藏時點中文那一行可單獨查看；Esc、✕ 或點視窗外關閉 |
 | 重新讀取紀錄 | 移除 localStorage 中這個單字檔的紀錄，重新走一次載入流程 |
 
 localStorage 的 key 是 `studio:vocabulary:record:<單字檔名（省略副檔名）>`，例如 `verb-1-100_packs.json` → `studio:vocabulary:record:verb-1-100_packs`，每個單字檔的紀錄各自獨立。分類之前的舊資料（沒有前綴的紀錄、`offline-cache:*`）會在開啟頁面時自動搬進 `studio:vocabulary:*`。

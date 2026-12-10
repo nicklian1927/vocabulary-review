@@ -73,10 +73,12 @@ export const grammarContent = {
   itemText(entry, key) { return entry?.title || key; },
 
   /**
-   * 建立畫面：ctx = { defaults, setStatus, speak(text, rate, { onEnd }), stopSpeaking(), answer(result), rerender() }
+   * 建立畫面：ctx = { defaults, setStatus, speak(text, rate, { onEnd }), stopSpeaking(), answer(result), rerender(), getData() }
    *   defaults：config.json 的 defaults（內容自己的預設開關）
    *   answer(result)：customActions 時用它交回作答結果（'CORRECT' | 'NEUTRAL' | 'WRONG'）
    *   rerender()：內容狀態改變後呼叫，重畫卡片與開關按鈕
+   *   getData()：目前內容檔 { title, items, itemKeys }（itemKeys 為目前分區的項目，依檔案順序）；還沒載入時為 null
+   *     例：單字頁面的「單字總覽」彈出視窗。<dialog> 開著時框架不處理作答按鍵
    */
   createView(ctx) {
     return {

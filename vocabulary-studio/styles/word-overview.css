@@ -1,0 +1,174 @@
+/* ============================================================
+   單字總覽（彈出視窗）：單字 → 組合字 → 中文，三層字級與顏色分明，好掃讀
+   ============================================================ */
+dialog.word-overview {
+  width: min(920px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+  animation: ov-pop 0.18s ease-out;
+}
+
+dialog.word-overview::backdrop {
+  background: rgba(2, 6, 23, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+@keyframes ov-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.ov-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+}
+
+.ov-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.ov-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ov-title strong {
+  font-size: 1.05rem;
+}
+
+.ov-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+button.ov-close {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1rem;
+}
+
+/* 清單：寬螢幕自動分欄，每張小卡之間留白 */
+.ov-list {
+  list-style: none;
+  margin: 0;
+  padding: 16px 18px 22px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.ov-item {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 第一層：單字（最大、最亮） */
+.ov-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ov-index {
+  color: var(--muted);
+  font-size: 0.75rem;
+  min-width: 1.6em;
+  font-variant-numeric: tabular-nums;
+}
+
+button.ov-word {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text-strong);
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+button.ov-word:hover {
+  color: var(--accent-text);
+}
+
+/* 第二層：組合字（小標籤） */
+.ov-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ov-phrase,
+.ov-more {
+  font-size: 0.8rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text-strong);
+}
+
+.ov-more {
+  background: transparent;
+  color: var(--muted);
+}
+
+/* 第三層：中文意思 */
+.ov-zh {
+  color: var(--meaning-zh, var(--text-soft));
+  font-size: 0.95rem;
+  line-height: 1.5;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+/* 隱藏中文：保留位置，點一下單獨偷看 */
+dialog.word-overview.zh-hidden .ov-zh:not(.peek) {
+  color: transparent;
+  background: var(--muted-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+}
+
+@media (max-width: 560px) {
+  dialog.word-overview {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 100vh;
+    height: 100vh;
+    border-radius: 0;
+  }
+  .ov-panel {
+    max-height: 100vh;
+    height: 100%;
+  }
+  .ov-list {
+    grid-template-columns: 1fr;
+    padding: 12px;
+  }
+}

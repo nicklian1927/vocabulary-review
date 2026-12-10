@@ -619,6 +619,7 @@ export async function createStudio({ content, root = document.body, configUrl = 
 
   document.addEventListener('keydown', (e) => {
     if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+    if (document.querySelector('dialog[open]')) return; // 彈出視窗開著時不作答
     const current = currentEntry();
     if (!current) return;
     if (view.onKey?.(e, current.entry, current.key)) return; // 內容模組自己的按鍵
@@ -644,6 +645,15 @@ export async function createStudio({ content, root = document.body, configUrl = 
     speak,
     stopSpeaking,
     answer: (result) => answer(result), // customActions 的內容模組用它交回作答結果
+    // 目前內容檔：{ title, items, itemKeys }（目前分區的項目，依檔案順序）；還沒載入時為 null
+    getData: () =>
+      state.data
+        ? {
+            title: state.titles[state.path] || state.data.title || extractFileName(state.path),
+            items: state.data.items,
+            itemKeys: currentItemKeys().filter((k) => state.data.items[k]),
+          }
+        : null,
     rerender: () => {
       renderContentToolbar();
       renderCard();
