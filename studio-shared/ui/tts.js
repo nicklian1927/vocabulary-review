@@ -3,6 +3,28 @@
 // ============================================================
 const supported = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+/** 沒指定語音時優先使用的語音（依序比對名稱） */
+const PREFERRED_VOICE_NAMES = { 'en-us': ['Google US English'] };
+
+// 部分瀏覽器（Chrome）語音清單是非同步載入：先呼叫一次觸發載入
+if (supported()) window.speechSynthesis.getVoices();
+
+/**
+ * 預設語音：先找偏好名單（例：Google US English），找不到回傳 null 交給瀏覽器決定。
+ * @param {string} lang
+ * @returns {SpeechSynthesisVoice | null}
+ */
+export function defaultVoice(lang = 'en-US') {
+  if (!supported()) return null;
+  const names = PREFERRED_VOICE_NAMES[lang.toLowerCase()] ?? [];
+  const all = window.speechSynthesis.getVoices();
+  for (const name of names) {
+    const v = all.find((x) => x.name === name);
+    if (v) return v;
+  }
+  return null;
+}
+
 /**
  * 朗讀文字（會先停止正在朗讀的內容）。
  * @param {string} text
@@ -18,6 +40,7 @@ export function speakText(text, rate = 1.0, onError = null, lang = 'en-US', { vo
   }
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
+  voice = voice || defaultVoice(lang);
   utter.lang = voice?.lang || lang;
   if (voice) utter.voice = voice;
   utter.rate = rate;
